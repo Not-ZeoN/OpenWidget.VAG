@@ -2,7 +2,7 @@
 
 *Dude, where's my Škoda?*
 
-iPhone widgets for connected Škoda cars in India: fuel, range, trips and where you parked, without opening the app.
+iPhone and CarPlay widgets for connected Škoda cars in India: fuel, range, trips and where you parked, without opening the app.
 
 ![The Modern 2 widget in dark and light](docs/hero.png)
 
@@ -80,6 +80,15 @@ Small, medium and large widgets are supported:
 There are three Lock Screen widgets too:
 
 ![Lock Screen widgets](docs/lock-screen.png)
+
+### CarPlay
+
+The small widget also works in CarPlay, on iOS 26 or newer:
+
+1. While parked, open **Settings > General > CarPlay** on your iPhone and tap your car.
+2. Tap **Widgets > Add Widgets** and add the small **Scriptable** widget.
+
+It is for viewing only. Tapping it won't open MyŠkoda Plus or the map, because Scriptable is not a CarPlay app.
 
 ## Themes
 
