@@ -491,6 +491,17 @@ test("driving that is missing from the trip list still counts, by odometer", asy
   assert.match(await economyOf([[20, 60, 55, 1000, 1020], [20, 55, 50, 1040, 1060]], { FuelLevel: 50, Odometer: 1060 }), /15\.0 km\/l/);
 });
 
+test("km/l covers seven days, or four weeks when that is too little driving", async () => {
+  const trip = (daysAgo, km, from, to) => ({ startTime: seconds(daysAgo * 24 * HOUR), endTime: seconds(daysAgo * 24 * HOUR - HOUR), distance: km * 1000, startFuelLevel: { value: from }, endFuelLevel: { value: to } });
+  const kmPerLitre = async (trips) => {
+    const server = fakeServer({ "/trips": () => ({ body: { trips } }) });
+    return (await run({ server, keychain: signedIn(), parameter: "bento" })).text.match(/([\d.]+) km\/l/)[1];
+  };
+  const older = trip(12, 60, 90, 70);
+  assert.equal(await kmPerLitre([older, trip(2, 60, 70, 60)]), "15.0");
+  assert.equal(await kmPerLitre([older, trip(2, 20, 70, 68)]), "9.1"); // 80 km on 8.8 litres
+});
+
 test("driver score is weighted by distance", async () => {
   const server = fakeServer({ "/trips": () => ({ body: { trips: measuredTrips } }) });
   assert.match((await run({ server, keychain: signedIn(), parameter: "activity" })).text, /Driver score \| 80\/100/);
