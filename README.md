@@ -140,6 +140,7 @@ These are at the top of `kushaq-widget.js`:
 
 - **"as of" is when the car last sent data**, not when the widget last checked. A parked car may send nothing for hours.
 - **Refresh** gets the newest data the server has. It can't wake the car.
+- **Distances come from the odometer**, which counts whole kilometres. The distance sent with each trip is only used when the odometer is missing or hasn't moved.
 - **Range and km/l are estimates.** The car only sends a fuel percentage, never litres or km/l. Both are worked out from how far you drove for each 1% over the last seven days, or four weeks if you drove too little. Trips with a refuel are left out.
 - **The gauge sticks near 100% after a refuel**, for about 150 km on the test car. Until it reaches 95%, the range counts down from a full tank by the odometer. If you stopped short of a full tank but the gauge still shows 100%, the range will be too high.
 - **`litresPerPercent` was measured on one car**, using one refuel. To check yours, fill to the top, drive until the gauge is well below 95%, then fill to the top again. Take the litres you added away from 50, and divide by the percentage shown just before that second refuel.

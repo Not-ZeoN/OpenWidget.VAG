@@ -397,6 +397,14 @@ test("large widget shows the last trip and seven-day distance from dongle units"
   assert.match(r.text, /Last 7 days \| 32 km \| Last trip \| 12 km \| Trip time \| 30 min \| Driver score \| 84\/100/);
 });
 
+test("distances come from the odometer, and from the trip only when it has not moved", async () => {
+  const odometer = (from, to) => ({ startOdometer: { value: from }, endOdometer: { value: to } });
+  const large = async (list) => (await run({ server: fakeServer({ "/trips": () => ({ body: { trips: list } }) }), keychain: signedIn(), family: "large" })).text;
+  const [, before, last] = trips.trips;
+  assert.match(await large([{ ...before, ...odometer(1000, 1023) }, { ...last, ...odometer(1023, 1031) }]), /Last 7 days \| 31 km \| Last trip \| 8 km/);
+  assert.match(await large([{ ...last, ...odometer(1023, 1023), distance: 600 }]), /Last trip \| 0\.6 km/);
+});
+
 test("the end of the last trip gives the parked place when events have none", async () => {
   const server = fakeServer({ "/trips": () => ({ body: trips }), "/events": () => ({ body: { events: [] } }) });
   const r = await run({ server, keychain: signedIn(), parameter: "ring maps" });

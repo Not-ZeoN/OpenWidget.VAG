@@ -652,7 +652,8 @@ function mapTrips(reply, esim, now, car) {
     const sent = number(t.distance); // kilometres from eSIM cars, metres from dongles
     const odometer = [reading("startOdometer") || null, reading("endOdometer") || null];
     const driven = odometer.includes(null) ? 0 : odometer[1] - odometer[0];
-    const km = sent ? (esim ? sent : sent / 1000) : Math.max(0, driven);
+    // The odometer counts whole kilometres, so very short trips still need the sent distance.
+    const km = driven > 0 ? driven : sent ? (esim ? sent : sent / 1000) : 0;
     const fuel = [reading("startFuelLevel"), reading("endFuelLevel")];
     trips.push({
       start,
@@ -1398,7 +1399,7 @@ function modernWidget({ car, note, picture }, family, facts) {
 // ---------------------------------------------------------------- data designs
 
 const known = (v) => typeof v === "number";
-const shortKm = (n) => (known(n) ? `${n < 10 ? n.toFixed(1) : Math.round(n)} km` : "—");
+const shortKm = (n) => (known(n) ? `${n < 10 && !Number.isInteger(n) ? n.toFixed(1) : Math.round(n)} km` : "—");
 const outOf100 = (n) => (known(n) ? `${Math.round(n)}/100` : "—");
 const perLitre = (n) => (known(n) ? `${n.toFixed(1)} km/l` : "—");
 const hourMinute = (ms) => (ms ? clock(ms).split(" ").pop() : "—");
