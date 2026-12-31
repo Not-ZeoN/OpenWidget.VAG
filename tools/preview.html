@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widget preview</title>
+<style>
+  body { margin: 0; padding: 32px; background: #e9ecea; color: #1b211e; font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 1120px; margin: auto; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 16px; margin: 32px 0 12px; }
+  p { margin: 4px 0 12px; color: #55605a; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; }
+  .widget { border-radius: 22px; box-sizing: border-box; overflow: hidden; height: 169px; display: flex; color: inherit; text-decoration: none; box-shadow: 0 6px 20px #0003; }
+  .small { width: 169px; } .medium { width: 356px; } .large { width: 356px; height: 356px; } /* 393-point iPhone with large icons */
+  .accessoryCircular { width: 72px; height: 72px; border-radius: 50%; } .accessoryRectangular { width: 160px; height: 72px; border-radius: 8px; } .accessoryInline { width: max-content; height: 24px; border-radius: 0; }
+  .disc { background: #ffffff33; }
+  .stack[title] { cursor: pointer; }
+  .stage { padding: 14px; border-radius: 16px; width: max-content; }
+  .stage span { display: block; font-size: 12px; margin-bottom: 8px; }
+  .stage .widget { box-shadow: none; }
+  .stage.light { background: #cfd8d3; color-scheme: light; }
+  .stage.dark { background: #2a2f2d; color: #e4eae7; color-scheme: dark; }
+  .stage.wallpaper { background: radial-gradient(circle at 20% 20%, #e98b57, transparent 55%), radial-gradient(circle at 85% 75%, #2f7f9c, transparent 60%), #5b3f78; color: #fff; color-scheme: dark; }
+  /* iOS Clear icons: glass background, and every pixel turns white but keeps its transparency. */
+  .stage.glass .widget { background: #ffffff2e !important; backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px #ffffff55; }
+  .stage.glass .widget > * { filter: brightness(0) invert(1); }
+  .stack { display: flex; box-sizing: border-box; min-width: 0; }
+  .text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+  button { font: inherit; padding: 8px 16px; border: 0; border-radius: 8px; background: #2f7d1c; color: #fff; cursor: pointer; }
+  button.plain { background: #d3dad6; color: #1b211e; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #1b211e; outline-offset: 2px; }
+  #prompt { background: #fff; border-radius: 14px; padding: 18px; margin: 16px 0; max-width: 338px; }
+  #prompt h3 { margin: 0 0 4px; font-size: 16px; white-space: pre-line; }
+  #prompt input { font: inherit; width: 100%; box-sizing: border-box; padding: 8px; margin-bottom: 12px; }
+  #prompt .buttons { display: flex; flex-direction: column; gap: 8px; }
+  pre { background: #fff; border-radius: 8px; padding: 12px; overflow: auto; font-size: 12px; }
+  [hidden] { display: none !important; }
+</style>
+<main>
+  <h1>Widget preview</h1>
+  <p>Running {{SCRIPT}} on this PC. Fonts and spacing will differ slightly on an iPhone.</p>
+
+  <h2>Your car</h2>
+  <p>Sign in below with your own number. Your login stays in this program's memory and is erased when it stops.</p>
+  <button id="start">Run script</button>
+  <form id="prompt" hidden></form>
+  <p id="status" role="status"></p>
+  <div id="live"></div>
+  <div id="logbox" hidden>
+    <h2>Requests</h2>
+    <p>No numbers, codes or tokens are listed here, so this is safe to share.</p>
+    <pre id="log"></pre>
+  </div>
+
+  <div id="gallery"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+
+// Like Scriptable, a stack fills an axis only when something flexible is inside it.
+function fills(node, axis) {
+  if (node.type !== "stack") return false;
+  if (node.size && (axis === "x" ? node.size.width : node.size.height)) return false;
+  const along = node.vertical === (axis === "y");
+  return node.children.some((c) => (c.type === "spacer" ? along && c.length === null : fills(c, axis)));
+}
+
+function draw(node, parentVertical) {
+  const el = document.createElement("div");
+  if (parentVertical) el.style.flexShrink = 0; // too much content should overflow visibly, not squash
+  if (node.type === "spacer") {
+    // iOS never shrinks a flexible gap below about 8 points.
+    if (node.length === null) Object.assign(el.style, { flex: "1 1 0", [parentVertical ? "minHeight" : "minWidth"]: "8px" });
+    else el.style.flex = `0 0 ${node.length}px`;
+    return el;
+  }
+  if (node.type === "image" && node.tintColor) {
+    Object.assign(el.style, { width: `${node.imageSize.width}px`, height: `${node.imageSize.height}px`, flex: "none", background: node.tintColor.css, mask: `url("${node.src}") center / contain no-repeat` });
+    return el;
+  }
+  if (node.type === "image") {
+    const img = Object.assign(document.createElement("img"), { src: node.src, alt: "Car" });
+    Object.assign(img.style, { width: `${node.imageSize.width}px`, height: `${node.imageSize.height}px`, objectFit: "contain", flex: "none" });
+    return img;
+  }
+  if (node.type === "text") {
+    el.className = "text";
+    el.textContent = node.value;
+    const face = node.font || { weight: 400, size: 14 };
+    el.style.color = node.textColor ? node.textColor.css : "inherit";
+    el.style.font = `${face.weight} ${face.size}px/1.2 ${face.rounded ? "ui-rounded," : ""} -apple-system, "Segoe UI", sans-serif`;
+    if (node.lineLimit !== 1) el.style.whiteSpace = "normal";
+    return el;
+  }
+  el.className = "stack";
+  if (parentVertical !== undefined && (node.url || node.action)) {
+    el.title = node.action ? `${node.action} (on the iPhone)` : "Opens Maps";
+    el.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (node.url) window.open(node.url, "_blank", "noreferrer");
+    };
+  }
+  if (node.background) el.style.background = node.background;
+  if (node.padding && parentVertical !== undefined) el.style.padding = node.padding.map((n) => `${n}px`).join(" ");
+  if (node.borderWidth) el.style.boxShadow = `inset 0 0 0 ${node.borderWidth}px ${node.borderColor}`;
+  if (node.cornerRadius) Object.assign(el.style, { borderRadius: `${node.cornerRadius}px`, overflow: "hidden" });
+  el.style.flexDirection = node.vertical ? "column" : "row";
+  el.style.alignItems = node.center ? "center" : "flex-start";
+  el.style.gap = `${node.spacing}px`;
+  if (parentVertical !== undefined) {
+    if (fills(node, parentVertical ? "y" : "x")) el.style.flex = parentVertical ? "1 0 auto" : "1 1 0";
+    if (fills(node, parentVertical ? "x" : "y")) el.style.alignSelf = "stretch";
+  }
+  if (node.size) {
+    if (parentVertical ? node.size.height : node.size.width) el.style.flex = "none";
+    if (node.size.width) el.style.width = `${node.size.width}px`;
+    if (node.size.height) el.style.height = `${node.size.height}px`;
+  }
+  for (const child of node.children) el.append(draw(child, node.vertical));
+  if (node.ring) {
+    const { value, color, track, thickness } = node.ring;
+    const r = (node.size.width - thickness) / 2;
+    const around = 2 * Math.PI * r;
+    const circle = (stroke, dash) =>
+      `<circle cx="50%" cy="50%" r="${r}" fill="none" stroke-width="${thickness}" stroke-linecap="round" stroke-dasharray="${dash} ${around}" style="stroke:${stroke}"/>`;
+    Object.assign(el.style, { position: "relative", justifyContent: "center" });
+    el.insertAdjacentHTML("afterbegin", `<svg width="100%" height="100%" style="position:absolute;inset:0;transform:rotate(-90deg)">${circle(track, around)}${value ? circle(color, (around * value) / 100) : ""}</svg>`);
+  }
+  return el;
+}
+
+function drawWidget(node, family) {
+  const box = document.createElement(node.url ? "a" : "div");
+  box.className = `widget ${family}`;
+  if (!node.transparent && node.gradient) box.style.background = `linear-gradient(${node.gradient.join(",")})`;
+  if (node.padding) box.style.padding = node.padding.map((n) => `${n}px`).join(" ");
+  if (node.disc) box.classList.add("disc");
+  if (family.startsWith("accessory")) Object.assign(box.style, { boxShadow: "none", alignItems: "center" });
+  if (node.url) Object.assign(box, { href: node.url, target: "_blank", rel: "noreferrer", title: node.url.startsWith("shortcuts:") ? "Opens MyŠkoda Plus (on the iPhone)" : "Opens the parked place in Maps" });
+  if (node.url && node.url.startsWith("shortcuts:")) box.onclick = (e) => e.preventDefault();
+  const inner = draw(node);
+  inner.style.flex = "1";
+  box.append(inner);
+  return box;
+}
+
+const post = (url, body) => fetch(url, { method: "POST", body: JSON.stringify(body || {}) });
+
+let shownPrompt = null;
+function showPrompt(p) {
+  if ((p && p.id) === shownPrompt) return;
+  shownPrompt = p ? p.id : null;
+  const form = $("prompt");
+  form.replaceChildren();
+  form.hidden = !p;
+  if (!p) return;
+  const add = (tag, props, parent = form) => parent.appendChild(Object.assign(document.createElement(tag), props));
+  add("h3", { textContent: p.title });
+  if (p.message) add("p", { textContent: p.message });
+  let input = null;
+  if (p.field) {
+    input = add("input", { placeholder: p.field, inputMode: "numeric", autocomplete: "off" });
+    input.setAttribute("aria-label", p.title);
+  }
+  const answer = (button) => post("/answer", { id: p.id, button, text: input ? input.value : "" }).then(poll);
+  const buttons = add("div", { className: "buttons" });
+  p.actions.forEach((label, i) => add("button", { type: "button", textContent: label, onclick: () => answer(i) }, buttons));
+  if (p.cancel) add("button", { type: "button", className: "plain", textContent: p.cancel, onclick: () => answer(-1) }, buttons);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    answer(0);
+  };
+  (input || buttons.firstChild).focus();
+}
+
+let timer = null;
+async function poll() {
+  clearTimeout(timer);
+  let s;
+  try {
+    s = await (await fetch("/state")).json();
+  } catch (e) {
+    $("status").textContent = "The preview program has stopped.";
+    return;
+  }
+  showPrompt(s.prompt);
+  $("status").textContent = s.error ? `Script error: ${s.error}` : s.running && !s.prompt ? "Working…" : s.signedIn ? "Signed in for this session." : "";
+  $("live").replaceChildren(...(s.widget ? [drawWidget(s.widget, s.family)] : []));
+  $("logbox").hidden = s.log.length === 0;
+  $("log").textContent = s.log.join("\n");
+  if (s.running) timer = setTimeout(poll, 500);
+}
+
+$("start").onclick = () => post("/start").then(poll);
+
+const DESIGNS = { modern2: "Modern 2", bento: "Bento", week: "Week", activity: "Activity", trip: "Trip", month: "Month", modern: "Modern", classic: "Classic", showroom: "Showroom", ring: "Ring", minimal: "Minimal" };
+const LOOKS = [
+  ["light", "light", "Light"],
+  ["dark", "dark", "Dark"],
+  ["transparent", "wallpaper", "Transparent"],
+  ["clear", "wallpaper glass", "iOS Clear icons"],
+];
+async function gallery() {
+  for (const [design, name] of Object.entries(DESIGNS)) {
+    const heading = Object.assign(document.createElement("h2"), { textContent: `${name} (sample data)` });
+    const row = Object.assign(document.createElement("div"), { className: "row", id: design });
+    $("gallery").append(heading, row);
+    for (const [theme, stageClass, label] of LOOKS) {
+      const stage = Object.assign(document.createElement("div"), { className: `stage ${stageClass}` });
+      const widgets = Object.assign(document.createElement("div"), { className: "row" });
+      stage.append(Object.assign(document.createElement("span"), { textContent: label }), widgets);
+      row.append(stage);
+      for (const family of ["bento", "modern", "modern2"].includes(design) ? ["small", "medium", "large"] : ["small", "medium"]) {
+        const style = encodeURIComponent(`${design} ${stageClass === "light" || stageClass === "dark" ? "auto" : theme}`);
+        widgets.append(drawWidget(await (await fetch(`/sample?family=${family}&style=${style}`)).json(), family));
+      }
+    }
+  }
+}
+async function lockScreen() {
+  const heading = Object.assign(document.createElement("h2"), { textContent: "Lock Screen (sample data)" });
+  const stage = Object.assign(document.createElement("div"), { className: "stage wallpaper row", id: "lock" });
+  $("gallery").append(heading, stage);
+  for (const family of ["accessoryCircular", "accessoryRectangular", "accessoryInline"])
+    stage.append(drawWidget(await (await fetch(`/sample?family=${family}&style=`)).json(), family));
+}
+const SHAPES = [
+  ["Facelift colours, 2026 on", "facelift", ["Brilliant Silver", "Candy White", "Carbon Steel", "Cherry Red", "Deep Black", "Lava Blue", "Shimla Green", "Steel Grey"], ["Brilliant Silver", "Candy White", "Cherry Red", "Shimla Green", "Steel Grey"]],
+  ["Pre-facelift colours, 2021 to 2025", "pre-facelift", ["Brilliant Silver", "Candy White", "Carbon Steel", "Carbon Steel Matte", "Deep Black", "Honey Orange", "Lava Blue", "Tornado Red"], ["Brilliant Silver", "Candy White", "Lava Blue", "Tornado Red"]],
+];
+async function colours() {
+  for (const [title, shape, plain, blackRoof] of SHAPES) {
+    const heading = Object.assign(document.createElement("h2"), { textContent: `${title} (sample data)` });
+    const row = Object.assign(document.createElement("div"), { className: "row", id: `colours-${shape}` });
+    $("gallery").append(heading, row);
+    for (const colour of [...plain, ...blackRoof.map((c) => `${c} black roof`)]) {
+      const stage = Object.assign(document.createElement("div"), { className: "stage dark" });
+      stage.append(Object.assign(document.createElement("span"), { textContent: colour }));
+      stage.append(drawWidget(await (await fetch(`/sample?family=medium&style=${encodeURIComponent(`modern2 ${colour} ${shape}`)}`)).json(), "medium"));
+      row.append(stage);
+    }
+  }
+}colours().then(gallery).then(lockScreen);
+poll();
+</script>
+</html>

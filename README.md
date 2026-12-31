@@ -1,0 +1,177 @@
+# OpenWidget.VAG
+
+*Dude, where's my Škoda?*
+
+iPhone widgets for connected Škoda cars in India: fuel, range, trips and where you parked, without opening the app.
+
+![The Modern 2 widget in dark and light](docs/hero.png)
+
+It is one script for [Scriptable](https://apps.apple.com/app/scriptable/id1405459188), a free iPhone app. You don't need a Mac, a developer account or a server.
+
+> [!IMPORTANT]
+> **This is unofficial.** It is not made or endorsed by Škoda Auto or Volkswagen. It uses the private service behind the MyŠkoda Plus app, with your own account. That may be against their terms, and it can stop working at any time. For personal use, at your own risk.
+
+All pictures here use sample data and come from the PC preview. An iPhone draws fonts and spacing slightly differently.
+
+## Will it work with my car?
+
+| | Status |
+|---|---|
+| Škoda Kushaq with the plug-in dongle (OBD port) | Works. Tested on one car, a 2023 Style 1.0 TSI |
+| Kushaq with a factory eSIM | Code is included, but untested |
+| Slavia, Kylaq and others | No pictures or settings yet, see [Adding another car](#adding-another-car) |
+| Cars outside India | No. They use a different service, which has an [official API](https://public.api.connect.skoda-auto.cz/docs) |
+
+You need an active connected-car plan, and live car data showing in **MyŠkoda Plus**.
+
+The widget is **read-only**. It cannot lock the car or start the engine or AC.
+
+## Install
+
+1. Install [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) and open it once.
+2. On this page, choose **Code > Download ZIP**, then unzip it. On an iPhone, tap the ZIP in the Files app.
+3. From the `widgets` folder, copy `kushaq-widget.js` and the whole `cars` folder into **iCloud Drive > Scriptable**:
+
+   ```text
+   Scriptable/
+   ├── kushaq-widget.js
+   └── cars/
+       └── kushaq/
+           ├── brilliant-silver.png
+           └── ...
+   ```
+
+4. In Scriptable, run **kushaq-widget** and tap **Sign in**. Enter your MyŠkoda Plus mobile number, then the SMS code.
+5. Run it again and tap **Change design** to pick a look.
+6. Add a Scriptable widget to your Home Screen. Touch and hold it, tap **Edit Widget**, and choose **kushaq-widget** as the script.
+
+**No SMS?** Some accounts only get a code from one of the two sign-in services. Tap **Use car service** when entering your number. Don't keep retrying, because sign-ins are rate-limited.
+
+### Open MyŠkoda Plus when you tap the widget
+
+MyŠkoda Plus has no public link, so this needs a small shortcut:
+
+1. In Apple's **Shortcuts** app, tap **+** and add the **Open App** action.
+2. Choose **MyŠkoda Plus** as the app.
+3. Name the shortcut exactly `MySkoda`.
+
+To open the parked location instead, add `maps` to the widget's Parameter.
+
+## Designs
+
+![All eleven designs](docs/designs.png)
+
+| Design | Shows |
+|---|---|
+| `modern` | Car, fuel and range, with buttons for Find car, Directions, Fuel and Refresh |
+| `modern2` | The same, with trip data in place of the buttons on the medium widget |
+| `showroom` | A large car and a fuel bar |
+| `bento` | Tiles with the most data |
+| `week` | Distance per day for the last seven days |
+| `activity` | Rings for fuel, driver score and km/l |
+| `trip` | Your last trip as a boarding pass |
+| `month` | A four-week heat map |
+| `ring`, `classic`, `minimal` | Simpler layouts |
+
+Small, medium and large widgets are supported:
+
+![Small and large widgets](docs/sizes.png)
+
+There are three Lock Screen widgets too:
+
+![Lock Screen widgets](docs/lock-screen.png)
+
+## Themes
+
+![Light, dark, transparent and clear themes](docs/themes.png)
+
+| Theme | Use it for |
+|---|---|
+| `auto` | Following the phone's light or dark mode (default) |
+| `light`, `dark` | Always one or the other |
+| `transparent` | Showing your wallpaper. Needs iOS 27.2 or newer |
+| `clear` | iOS Clear or Tinted icons, which turn everything white |
+
+## Colours
+
+![Every Kushaq colour, before and after the facelift](docs/colours.png)
+
+The script reads your car's colour and model year from your account. The colour is only available with the Škoda account sign-in; the car service doesn't send it, so the car stays silver until you choose one.
+
+To show something else, run the script and tap **Car colour and shape**.
+
+## One look per widget
+
+Each widget has a **Parameter** box under **Edit Widget**. Words there override your saved choices for that widget only:
+
+| Parameter | Result |
+|---|---|
+| `modern2 dark` | Modern 2, always dark |
+| `month transparent` | Heat map over your wallpaper |
+| `modern2 lava blue` | A different colour |
+| `modern2 candy white black roof facelift` | Colour, roof and shape |
+| `ring maps` | Tapping opens the parked location |
+| `demo` | Sample data, no sign-in needed |
+
+## Settings
+
+These are at the top of `kushaq-widget.js`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `tankLitres` | `50` | Tank size, used for the range |
+| `kmPerLitre` | `14` | Used until your trips give a real figure |
+| `useTripEconomy` | `true` | Work out km/l from your last four weeks of trips |
+| `mapsApp` | `"google"` | Or `"apple"` |
+| `shortcut` | `"MySkoda"` | Name of the shortcut that opens the app |
+| `refreshMinutes` | `20` | Earliest next refresh. iOS decides the actual time |
+
+## Good to know
+
+- **"as of" is when the car last sent data**, not when the widget last checked. A parked car may send nothing for hours.
+- **Refresh** gets the newest data the server has. It can't wake the car.
+- **Range is an estimate** from fuel level, tank size and km/l.
+- **"Sign in again"** means the server refused to renew your login. Run the script and sign in again.
+
+## Privacy
+
+- There is no server and no analytics. Your login is stored in the iPhone's Keychain.
+- Your data goes only to the services the official app uses: Škoda/VW India (`savwconnect.com`, `prod-savwconnect.com`) and Cerence (`cerenceapi.com`).
+- During a Škoda account sign-in, the script also downloads the official app's client keys from the [OpenVW](https://github.com/biswatma/openvw) project on GitHub. Nothing about you is sent there.
+- Map buttons pass the parked location to the maps app you chose.
+- **Sign out and erase** removes everything the script saved.
+
+If you open an issue, leave out your phone number, SMS codes, VIN, number plate and parked location.
+
+## Development
+
+You need [Node.js](https://nodejs.org) 22. There is nothing to install.
+
+```sh
+node --test tests/kushaq-widget.test.js   # tests, against a fake service
+node tools/preview.js                     # preview at http://127.0.0.1:4173
+```
+
+The preview runs the real script in Node and draws it in a browser. It is only reachable from your own computer. If you sign in there, the login is kept in memory and is gone when you stop it.
+
+### Adding another car
+
+1. Add its pictures to `widgets/cars/<name>/`: side view facing left, transparent background, 480 × 196 pixels.
+2. Name them after the paint, such as `lava-blue.png` or `lava-blue-black-roof.png`, plus `clear.png` for the clear theme. Facelift pictures start with the year, such as `2026-lava-blue.png`.
+3. In the script, update `name`, `pictures` and `tankLitres` in `SETTINGS`, then the colour lists in `PAINTS` and `SHAPES`, and `FACELIFT_YEAR`.
+
+Use pictures you have the right to share. Press and dealer photos usually don't qualify.
+
+## Credits
+
+How the service works was learned from these MIT-licensed projects:
+
+- [OpenVW](https://github.com/biswatma/openvw) by biswatma
+- [CarPulse](https://github.com/CaptainT33mo/skoda-vw-app) by CaptainT33mo
+- [Skoda Pitstop](https://github.com/karstenTezuka/skoda-pitstop) by karstenTezuka, a fork of [Pitstop](https://github.com/devtejot/pitstop)
+
+The car pictures are AI-generated, using photos of the real car as a guide, and then recoloured. They are close, not exact. The code and this README were written with GitHub Copilot.
+
+## Licence
+
+[MIT](LICENSE). Škoda, Kushaq and MyŠkoda are trademarks of their owners and are used only to say which cars this works with. The licence does not cover them.
