@@ -220,7 +220,7 @@ test("DES matches OpenSSL", () => {
 
 test("demo widget needs no account or network", async () => {
   const r = await run({ parameter: "demo" });
-  assert.match(r.text, /62%.*~440 km left \(est\.\).*28,416 km.*12\.6 V/);
+  assert.match(r.text, /62%.*~350 km left \(est\.\).*28,416 km.*12\.6 V/);
   assert.equal(r.calls.length, 0);
 });
 
@@ -344,7 +344,7 @@ test("can go straight to the car service without contacting Skoda", async () => 
 
 test("medium widget puts the car between the metrics; small stays text only", async () => {
   const medium = await run({ parameter: "demo", picture: true });
-  assert.match(medium.text, /62%.*~440 km.*\[docs\/cars\/kushaq\/brilliant-silver\.png\].*28,416 km.*12\.6 V.*Parked .* · as of/);
+  assert.match(medium.text, /62%.*~350 km.*\[docs\/cars\/kushaq\/brilliant-silver\.png\].*28,416 km.*12\.6 V.*Parked .* · as of/);
   const small = await run({ parameter: "demo", picture: true, family: "small" });
   assert.doesNotMatch(small.text, /\.png/);
 });
@@ -425,7 +425,7 @@ test("modern shortcuts open the parked place, and only the ones that work are sh
   assert.doesNotMatch(unknown, /destination|undefined/);
 });
 
-// 10% of a 50-litre tank for 60 km is 12 km/l. The refuel in between must not count.
+// 10% at 0.4 litres each for 60 km is 15 km/l. The refuel in between must not count.
 const measuredTrips = [
   { startTime: seconds(50 * HOUR), endTime: seconds(49 * HOUR), distance: 40000, driverScore: 90, startFuelLevel: { value: 60 }, endFuelLevel: { value: 53 } },
   { startTime: seconds(30 * HOUR), endTime: seconds(29 * HOUR), distance: 1000, driverScore: 90, startFuelLevel: { value: 53 }, endFuelLevel: { value: 95 } },
@@ -435,8 +435,8 @@ const measuredTrips = [
 test("km/l comes from real trips, skips refuels, and sets the range", async () => {
   const server = fakeServer({ "/trips": () => ({ body: { trips: measuredTrips } }) });
   const r = await run({ server, keychain: signedIn(), parameter: "bento" });
-  assert.match(r.text, /12\.0 km\/l/);
-  assert.match(r.text, /~300 km left/); // 50% of 50 litres at 12 km/l
+  assert.match(r.text, /15\.0 km\/l/);
+  assert.match(r.text, /~300 km left/); // 50% at 0.4 litres each and 15 km/l
   assert.match(r.text, /7 days \| 61 km/);
 });
 
@@ -444,7 +444,51 @@ test("too little driving keeps the configured km/l", async () => {
   const server = fakeServer({ "/trips": () => ({ body: { trips: measuredTrips.slice(2) } }) });
   const r = await run({ server, keychain: signedIn(), parameter: "bento" });
   assert.match(r.text, /Economy \| —/);
-  assert.match(r.text, /~350 km left/);
+  assert.match(r.text, /~280 km left/);
+});
+
+// Each row is a trip, oldest first: km, fuel % at the start and end, odometer at the start and end.
+const economyOf = async (rows, now = {}) => {
+  const fuelTrips = rows.map(([km, from, to, startKm, endKm], i) => ({
+    startTime: seconds((rows.length - i) * 5 * HOUR),
+    endTime: seconds((rows.length - i) * 5 * HOUR - HOUR),
+    distance: km * 1000,
+    startFuelLevel: { value: from },
+    endFuelLevel: { value: to },
+    startOdometer: { value: startKm },
+    endOdometer: { value: endKm },
+  }));
+  const live = Object.fromEntries(Object.entries(now).map(([key, value]) => [key, { value }]));
+  const server = fakeServer({ "/trips": () => ({ body: { trips: fuelTrips } }), "/api/v1/car/car-1": () => ({ body: readings(live) }) });
+  return (await run({ server, keychain: signedIn(), parameter: "bento" })).text;
+};
+
+test("driving while the gauge is stuck near full does not raise km/l", async () => {
+  const text = await economyOf([[30, 60, 55], [30, 55, 50], [28, 50, 100], [40, 100, 100], [39, 98, 99], [17, 99, 96]]);
+  assert.match(text, /15\.0 km\/l/);
+});
+
+test("fuel that leaves the gauge between trips counts as used", async () => {
+  assert.match(await economyOf([[30, 60, 58], [30, 54, 50]]), /15\.0 km\/l/);
+});
+
+test("a refuel between trips, and a trip without readings, are left out of km/l", async () => {
+  assert.match(await economyOf([[30, 60, 55], [30, 90, 85]]), /15\.0 km\/l/);
+  assert.match(await economyOf([[30, 60, 55], [50, undefined, undefined], [30, 40, 35]]), /15\.0 km\/l/);
+});
+
+test("after a full refuel the range counts down by the odometer until the gauge moves", async () => {
+  const tank = [55, 60, 50, 1000, 1060]; // 60 km by odometer for 10% is 15 km/l, so 750 km when full
+  const refuel = [20, 50, 100, 1060, 1080];
+  const range = async (rows, FuelLevel, Odometer) => (await economyOf(rows, { FuelLevel, Odometer })).match(/~(\d+) km left/)[1];
+  assert.equal(await range([tank, refuel], 100, 1130), "680"); // 70 km since the trip with the refuel began
+  assert.equal(await range([tank], 100, 1070), "740"); // that trip is not listed yet
+  assert.equal(await range([tank, refuel], 98, 1400), "570"); // never below what 95% is worth
+  assert.equal(await range([tank, [20, 50, 97, 1060, 1080]], 97, 1080), "580"); // not filled to the top
+});
+
+test("driving that is missing from the trip list still counts, by odometer", async () => {
+  assert.match(await economyOf([[20, 60, 55, 1000, 1020], [20, 55, 50, 1040, 1060]], { FuelLevel: 50, Odometer: 1060 }), /15\.0 km\/l/);
 });
 
 test("driver score is weighted by distance", async () => {
@@ -483,7 +527,7 @@ test("modern 2 has facts in place of buttons on medium, and keeps the buttons on
   const server = fakeServer({ "/trips": () => ({ body: { trips: measuredTrips } }) });
   for (const parameter of ["modern2", "Modern 2", "modern v2"]) {
     const medium = await run({ server, keychain: signedIn(), parameter });
-    assert.match(medium.text, /7 days \| 61 km \| 3 trips \| Last trip \| 20 km \| 30 min \| km\/l \| 12\.0 \| Score 80 \| Odometer \| 1,28,416 \| 12\.6 V/);
+    assert.match(medium.text, /7 days \| 61 km \| 3 trips \| Last trip \| 20 km \| 30 min \| km\/l \| 15\.0 \| Score 80 \| Odometer \| 1,28,416 \| 12\.6 V/);
   }
   const large = await run({ server, keychain: signedIn(), parameter: "modern2", family: "large" });
   assert.match(large.text, /Find car.*Directions.*Fuel.*Refresh/);

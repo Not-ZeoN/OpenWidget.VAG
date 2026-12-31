@@ -44,6 +44,7 @@ const SETTINGS = {
   shortcut: "MySkoda",
   mapsApp: "google", // or "apple"
   tankLitres: 50,
+  litresPerPercent: 0.4, // the gauge reads 100% well before the tank is full, so not 0.5
   kmPerLitre: 14, // used for the range until your trips give a real figure
   useTripEconomy: true, // false: always use kmPerLitre
   goodKmPerLitre: 20, // fills the km/l ring
@@ -563,7 +564,7 @@ async function readCar(s) {
     optional(get("Events", `/events${esim ? `?limit=1000&from=${now - 7 * DAY_MS}&to=${now}` : "?limit=50"}`)),
     optional(get("Trips", `/trips?limit=200&start_date=${Math.floor(since / unit)}&end_date=${Math.ceil(now / unit)}`)),
   ]);
-  Object.assign(reading, mapTrips(trips, esim, now));
+  Object.assign(reading, mapTrips(trips, esim, now, reading));
   reading.parked = newest([lastParked(events), reading.parked]);
   return reading;
 }
@@ -608,8 +609,33 @@ const startOfDay = (ms, addDays = 0) => {
 };
 const total = (items, key) => items.reduce((sum, item) => sum + item[key], 0);
 
+// Above this the gauge hardly moves: the car can do 150 km between 100% and 95%.
+const GAUGE_STUCK_ABOVE = 95;
+
+// Distance and fuel used between refuels, from gauge readings in time order. The
+// gauge often drops between trips, so those drops count too.
+function fuelUse(readings) {
+  const used = { km: 0, pct: 0, filledAtKm: null };
+  let last = null;
+  for (const now of readings) {
+    if (last && now.level !== null) {
+      const rise = now.level - last.level;
+      // Small rises are the gauge wobbling; a large one is a refuel. Where in the trip
+      // it happened is unknown, so take the start, which keeps the range on the low side.
+      if (rise >= 4) used.filledAtKm = now.level >= 99 ? last.odometer : null;
+      else if (Math.max(now.level, last.level) <= GAUGE_STUCK_ABOVE) {
+        const byOdometer = now.odometer !== null && last.odometer !== null && now.odometer >= last.odometer;
+        used.km += byOdometer ? now.odometer - last.odometer : now.km;
+        used.pct -= rise;
+      }
+    }
+    last = now.level === null ? null : now;
+  }
+  return used;
+}
+
 // Everything the widgets show about trips, small enough to keep for later.
-function mapTrips(reply, esim, now) {
+function mapTrips(reply, esim, now, car) {
   const trips = [];
   for (const t of Array.isArray(reply.trips) ? reply.trips : []) {
     const start = isObject(t) ? toMs(t.startTime) : null;
@@ -617,16 +643,22 @@ function mapTrips(reply, esim, now) {
     if (start === null || at === null) continue;
     const reading = (key) => (isObject(t[key]) ? number(t[key].value) : null);
     const sent = number(t.distance); // kilometres from eSIM cars, metres from dongles
-    const driven = reading("endOdometer") - reading("startOdometer");
+    const odometer = [reading("startOdometer") || null, reading("endOdometer") || null];
+    const driven = odometer.includes(null) ? 0 : odometer[1] - odometer[0];
+    const km = sent ? (esim ? sent : sent / 1000) : Math.max(0, driven);
     const fuel = [reading("startFuelLevel"), reading("endFuelLevel")];
     trips.push({
       start,
       at,
-      km: sent ? (esim ? sent : sent / 1000) : Math.max(0, driven),
+      km,
       minutes: Math.round((at - start) / 60000),
       score: number(t.driverScore),
       topKmh: number(t.maxSpeed),
       averageKmh: number(t.speed),
+      gauge: [
+        { level: fuel[0], odometer: odometer[0], km: 0 },
+        { level: fuel[1], odometer: odometer[1], km },
+      ],
       fuelDrop: fuel.includes(null) ? null : fuel[0] - fuel[1],
       parked: spot(t.endLocation, at),
     });
@@ -639,13 +671,16 @@ function mapTrips(reply, esim, now) {
   const days = {};
   for (const t of trips) days[startOfDay(t.at)] = (days[startOfDay(t.at)] || 0) + t.km;
 
-  // The gauge wobbles, so small rises count; a large rise is a refuel.
-  const metered = trips.filter((t) => t.fuelDrop !== null && t.fuelDrop > -4);
-  const litres = (total(metered, "fuelDrop") / 100) * SETTINGS.tankLitres;
-  const economy = total(metered, "km") >= 50 && litres >= 2.5 ? total(metered, "km") / litres : null;
+  const gauge = [...trips].sort((a, b) => a.at - b.at).flatMap((t) => t.gauge);
+  // Trips are listed some time after they end, so the live reading can be newer.
+  const newer = last && car.at >= last.at && car.odometerKm && last.gauge[1].odometer;
+  if (newer) gauge.push({ level: car.fuelPct, odometer: car.odometerKm, km: 0 });
+  const used = fuelUse(gauge);
+  const litres = used.pct * SETTINGS.litresPerPercent;
+  const economy = used.km >= 50 && litres >= 2.5 ? used.km / litres : null;
 
   const scored = week.filter((t) => t.score !== null && t.km > 0);
-  const { parked = null, ...lastTrip } = last || {};
+  const { parked = null, gauge: _, ...lastTrip } = last || {};
   return {
     parked,
     lastTrip: last && lastTrip,
@@ -655,6 +690,7 @@ function mapTrips(reply, esim, now) {
     weekChange: total(before, "km") >= 5 ? total(week, "km") / total(before, "km") - 1 : null,
     weekScore: scored.length ? scored.reduce((sum, t) => sum + t.score * t.km, 0) / total(scored, "km") : null,
     economy: economy >= 5 && economy <= 35 ? economy : null, // outside this the readings are wrong
+    filledAtKm: used.filledAtKm,
   };
 }
 // ---------------------------------------------------------------- car colour
@@ -847,7 +883,13 @@ function kilometres(n) {
 
 function rangeKm(car) {
   const kmPerLitre = (SETTINGS.useTripEconomy && car.economy) || SETTINGS.kmPerLitre;
-  return Math.round(((car.fuelPct / 100) * SETTINGS.tankLitres * kmPerLitre) / 5) * 5;
+  let litres = Math.min(car.fuelPct * SETTINGS.litresPerPercent, SETTINGS.tankLitres);
+  // While the gauge is stuck, count down from a full tank by the odometer instead.
+  if (car.fuelPct > GAUGE_STUCK_ABOVE && known(car.filledAtKm) && known(car.odometerKm)) {
+    const burnt = Math.max(0, car.odometerKm - car.filledAtKm) / kmPerLitre;
+    litres = Math.max(SETTINGS.tankLitres - burnt, GAUGE_STUCK_ABOVE * SETTINGS.litresPerPercent);
+  }
+  return Math.round((litres * kmPerLitre) / 5) * 5;
 }
 
 function put(parent, string, size, color, weight = "regular") {
@@ -1476,7 +1518,7 @@ function addTile(parent, label, value, detail) {
   tile.addSpacer();
 }
 
-const fuelUsed = (trip) => (trip && known(trip.fuelDrop) && trip.fuelDrop > 0 ? `${((trip.fuelDrop / 100) * SETTINGS.tankLitres).toFixed(1)} L` : "—");
+const fuelUsed = (trip) => (trip && known(trip.fuelDrop) && trip.fuelDrop > 0 ? `${(trip.fuelDrop * SETTINGS.litresPerPercent).toFixed(1)} L` : "—");
 const tripDetail = (trip) => (trip ? `${trip.minutes} min · ${hourMinute(trip.at)}` : null);
 
 const DATA_DESIGNS = {
