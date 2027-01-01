@@ -1,11 +1,11 @@
 // Runs the widget script in Node with stand-ins for Scriptable's APIs and a fake
-// Skoda service. Usage: node --test tests/kushaq-widget.test.js
+// Skoda service. Usage: node --test tests/openWidgetVAG.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { existsSync, readFileSync } = require("node:fs");
 const { join } = require("node:path");
 
-const SOURCE = readFileSync(join(__dirname, "..", "widgets", "kushaq-widget.js"), "utf8");
+const SOURCE = readFileSync(join(__dirname, "..", "widgets", "openWidgetVAG.js"), "utf8");
 const AsyncFunction = (async () => {}).constructor;
 const KEYS = { data: "testkeyA", request: "testkeyB" };
 const MOBILE = "9999999999";
@@ -28,7 +28,8 @@ class View {
   }
   addImage(image) {
     this.log.push(`[${image}]`);
-    return {};
+    const { log } = this;
+    return { set imageSize(size) { if (image.size) log.pictures.push(size); } };
   }
   addProgress(value) {
     this.log.push(`(ring ${value})`);
@@ -47,7 +48,7 @@ class View {
 
 // answers: queued replies to prompts. A string fills the text field, a number picks a button, { text, button } does both.
 async function run({ server, keychain = new Map(), inWidget = true, family = "medium", parameter = null, answers = [], picture = false }) {
-  const out = { texts: [], alerts: [], widget: null, calls: [], keychain };
+  const out = { texts: Object.assign([], { pictures: [] }), alerts: [], widget: null, calls: [], keychain };
   const color = function () {};
   color.dynamic = () => ({});
 
@@ -90,9 +91,9 @@ async function run({ server, keychain = new Map(), inWidget = true, family = "me
       local: () => ({
         documentsDirectory: () => "docs",
         joinPath: (a, b) => `${a}/${b}`,
-        fileExists: () => picture,
+        fileExists: () => Boolean(picture),
         isFileDownloaded: () => true,
-        readImage: (path) => path,
+        readImage: (path) => ({ size: picture.width ? picture : { width: 480, height: 196 }, toString: () => path }),
       }),
     },
     Font: { systemFont: () => ({}), semiboldSystemFont: () => ({}), boldRoundedSystemFont: () => ({}) },
@@ -130,9 +131,10 @@ async function run({ server, keychain = new Map(), inWidget = true, family = "me
     args: { widgetParameter: parameter },
     Script: { setWidget: () => {}, complete: () => {} },
   };
-  const script = new AsyncFunction(...Object.keys(globals), `${SOURCE}\nreturn { DES, paintFrom, paintLabel, paintFile, SHAPES };`);
+  const script = new AsyncFunction(...Object.keys(globals), `${SOURCE}\nreturn { DES, paintFrom, paintLabel, paintFile, CARS };`);
   out.exports = await script(...Object.values(globals));
   out.text = out.texts.join(" | ");
+  out.pictures = out.texts.pictures;
   return out;
 }
 
@@ -575,12 +577,59 @@ test("reads the colour names Skoda uses", async () => {
   for (const unknown of ["", null, "8E8E", "NA"]) assert.equal(paintFrom(unknown), null);
 });
 
-test("every colour of both shapes has its picture in the widgets folder", async () => {
-  const { SHAPES, paintFile } = (await run({ parameter: "demo" })).exports;
-  for (const [shape, { paints, blackRoof }] of Object.entries(SHAPES))
-    for (const paint of [...paints.map((name) => ({ name })), ...blackRoof.map((name) => ({ name, blackRoof: true }))]) {
-      const file = paintFile({ ...paint, facelift: shape === "facelift" });
-      assert.ok(existsSync(join(__dirname, "..", "widgets", "cars", "kushaq", file)), file);
+test("every colour of every car and shape has its picture in the widgets folder", async () => {
+  const { CARS, paintFile } = (await run({ parameter: "demo" })).exports;
+  for (const { pictures, shapes } of Object.values(CARS))
+    for (const [shape, { paints, blackRoof }] of Object.entries(shapes)) {
+      const files = [...paints.map((name) => ({ name })), ...blackRoof.map((name) => ({ name, blackRoof: true }))].map((paint) => paintFile({ ...paint, facelift: shape === "facelift" }));
+      for (const file of [...files, shape === "facelift" ? "2026-clear.png" : "clear.png"]) assert.ok(existsSync(join(__dirname, "..", "widgets", pictures, file)), `${pictures}/${file}`);
+    }
+});
+
+const shownCar = (r) => [r.text.match(/Kushaq|Slavia/)[0], /\[docs\/cars\/(.*?)\]/.exec(r.text)[1]];
+
+test("the car follows the account, and a widget can name another", async () => {
+  const shown = async (record, { parameter, ...extra } = {}) => {
+    const server = fakeServer({ "cars/user-mapped": () => ({ body: [{ vin: VIN, carId: "car-1", ...record }] }) });
+    return shownCar(await run({ server, keychain: signedIn({ route: "dongle-code", keys: undefined, ...extra }), picture: true, parameter }));
+  };
+  assert.deepEqual(await shown({ model: "SLAVIA Style 1.0 TSI" }), ["Slavia", "slavia/brilliant-silver.png"]);
+  assert.deepEqual(await shown({}, { model: "slavia" }), ["Slavia", "slavia/brilliant-silver.png"]);
+  assert.deepEqual(await shown({ model: "Octavia" }), ["Kushaq", "kushaq/brilliant-silver.png"]);
+  assert.deepEqual(await shown({ model: "Kushaq" }, { parameter: "slavia crystal blue" }), ["Slavia", "slavia/crystal-blue.png"]);
+  assert.deepEqual(await shown({ model: "Slavia", colour: "Honey Orange" }), ["Slavia", "slavia/brilliant-silver.png"]); // not a Slavia colour
+});
+
+test("a 2026 Slavia has the old shape unless its colour says otherwise", async () => {
+  const shown = async (modelYear, colour) => {
+    const server = fakeServer({ "cars/user-mapped": () => ({ body: [{ vin: VIN, carId: "car-1", model: "Slavia", modelYear, colour }] }) });
+    return shownCar(await run({ server, keychain: signedIn({ route: "dongle-code", keys: undefined }), picture: true }))[1];
+  };
+  assert.equal(await shown("2026", "Candy White"), "slavia/candy-white.png");
+  assert.equal(await shown("2026", "Arctic Silver"), "slavia/2026-arctic-silver.png");
+  assert.equal(await shown("2027", "Candy White"), "slavia/2026-candy-white.png");
+});
+
+test("signing in remembers which car it is", async () => {
+  const keychain = new Map();
+  const server = fakeServer({ getUserInfoEncryption: () => ({ body: { data: des.encrypt(JSON.stringify({ vehicle: [{ vinNo: VIN, model: "Slavia" }] }), KEYS.request) } }) });
+  const r = await run({ server, keychain, inWidget: false, picture: true, answers: [0, MOBILE, "123456"] });
+  assert.equal(JSON.parse(keychain.get("kushaq.session")).model, "slavia");
+  assert.equal(shownCar(r)[0], "Slavia");
+});
+
+test("km/l and range use the tank of the car, even when it is first recognised after the reading", async () => {
+  const server = fakeServer({ ...inventory({ model: "Slavia" }), "/trips": () => ({ body: { trips: measuredTrips } }) });
+  const r = await run({ server, keychain: signedIn({ route: "dongle-code", keys: undefined }), parameter: "bento" });
+  assert.match(r.text, /16\.7 km\/l/); // 60 km on 10% at 0.36 litres each
+  assert.match(r.text, /~300 km left/);
+});
+
+test("pictures keep their own proportions in every design", async () => {
+  for (const family of ["small", "medium", "large"])
+    for (const design of ["modern", "modern2", "classic", "showroom", "ring", "bento"]) {
+      const r = await run({ parameter: `${design} slavia demo`, family, picture: { width: 480, height: 166 } });
+      for (const { width, height } of r.pictures) assert.ok(Math.abs(height - (width * 166) / 480) <= 0.5, `${design} ${family}: ${width} x ${height}`);
     }
 });
 
@@ -636,7 +685,7 @@ test("colour and shape can be changed separately in the app, and reset", async (
   const server = fakeServer(inventory({ modelYear: "2023" }));
   const shown = async (parameter) => /\[docs\/cars\/kushaq\/(.*?)\]/.exec((await run({ server, keychain, picture: true, parameter })).text)[1];
   const change = (...answers) => run({ server, keychain, inWidget: false, picture: true, answers: [4, ...answers] });
-  const [COLOUR, SHAPE, RESET] = [0, 1, 2];
+  const [CAR, COLOUR, SHAPE, RESET] = [0, 1, 2, 3];
 
   const first = await change(SHAPE, 2);
   assert.match(first.alerts[1], /reports: no colour, model year 2023/);
@@ -654,12 +703,17 @@ test("colour and shape can be changed separately in the app, and reset", async (
 
   await change(RESET);
   assert.equal(await shown(), "brilliant-silver.png");
+
+  const slavia = await change(CAR, 2);
+  assert.deepEqual(shownCar(slavia), ["Slavia", "slavia/brilliant-silver.png"]);
+  await change(RESET);
+  assert.equal(await shown(), "brilliant-silver.png");
 });
 
 test("a shape the colour was never sold in is refused with an explanation", async () => {
   const keychain = signedIn({ route: "dongle-code", keys: undefined });
   const server = fakeServer(inventory({ colour: "Cherry Red", modelYear: "2026" }));
-  const r = await run({ server, keychain, inWidget: false, picture: true, answers: [4, 1, 1, 0] });
+  const r = await run({ server, keychain, inWidget: false, picture: true, answers: [4, 2, 1, 0] });
   assert.match(r.alerts.at(-1), /Cherry Red was not sold in that shape/);
   assert.equal(JSON.parse(keychain.get("kushaq.paint")).shape, undefined);
 });

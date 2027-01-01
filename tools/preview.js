@@ -5,7 +5,7 @@ const http = require("node:http");
 const { readFileSync } = require("node:fs");
 const { join, resolve, basename } = require("node:path");
 
-const SCRIPT = resolve(process.argv[2] || join(__dirname, "..", "widgets", "kushaq-widget.js"));
+const SCRIPT = resolve(process.argv[2] || join(__dirname, "..", "widgets", "openWidgetVAG.js"));
 const PORT = Number(process.argv[3]) || 4173;
 
 // Reloaded on every run, so edits show up without a restart (which would erase the sign-in).

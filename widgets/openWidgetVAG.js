@@ -1,7 +1,8 @@
 // Variables used by Scriptable.
 // icon-color: green; icon-glyph: car;
 
-// Kushaq widget for Scriptable (iPhone). Read-only, personal use.
+// Widget for connected Skoda cars in India, for Scriptable (iPhone). Read-only,
+// personal use. Knows the Kushaq and the Slavia; see CARS to add another.
 //
 // Setup: paste into a new Scriptable script, run it once, sign in with your
 // MySkoda Plus mobile number, then add a small or medium Scriptable widget and
@@ -25,26 +26,26 @@
 // Drive, next to this script. Each car has its own folder, e.g. cars/kushaq.
 // Without pictures the widget uses a layout that has none.
 //
-// Car colour and shape: found from your account when it reports them. To show
-// something else, choose "Car colour and shape" when running the script, or name
+// Car, colour and shape: found from your account when it reports them. To show
+// something else, choose "Car, colour and shape" when running the script, or name
 // them in one widget's Parameter: "modern2 lava blue", "modern2 candy white
-// black roof facelift", "ring pre-facelift". Facelift pictures start with 2026-.
-//// Unofficial: not affiliated with or endorsed by Skoda Auto or Volkswagen.
+// black roof facelift", "slavia ring pre-facelift". Facelift pictures start with 2026-.
+//
+// Unofficial: not affiliated with or endorsed by Skoda Auto or Volkswagen.
 // It uses the private service behind the MySkoda Plus app and can stop working
 // at any time. Service details were learned from these MIT-licensed projects:
 //   github.com/biswatma/openvw
 //   github.com/karstenTezuka/skoda-pitstop
 
 const SETTINGS = {
-  name: "Kushaq",
-  pictures: "cars/kushaq", // folder next to this script
+  name: null, // shown on the widget; null uses your car's own name
   design: "classic",
   theme: "auto",
   tap: "app", // or "maps"
   shortcut: "MySkoda",
   mapsApp: "google", // or "apple"
-  tankLitres: 50,
-  litresPerPercent: 0.4, // the gauge reads 100% well before the tank is full, so not 0.5
+  tankLitres: null, // null uses the figure for your car, from CARS
+  litresPerPercent: null, // the same
   kmPerLitre: 14, // used for the range until your trips give a real figure
   useTripEconomy: true, // false: always use kmPerLitre
   goodKmPerLitre: 20, // fills the km/l ring
@@ -61,6 +62,7 @@ const BRAND = "C";
 const TOKEN_LIFE_MS = 25 * 60 * 1000;
 const DAY_MS = 86400000;
 
+// Named after the first car supported. Renaming these would sign everyone out.
 const STORE = { session: "kushaq.session", last: "kushaq.last", device: "kushaq.device", style: "kushaq.style", paint: "kushaq.paint" };
 
 // ---------------------------------------------------------------- helpers
@@ -636,7 +638,7 @@ function fuelUse(readings) {
 
 // km/l, or null when there is too little driving to tell.
 function economyOf({ km, pct }) {
-  const litres = pct * SETTINGS.litresPerPercent;
+  const litres = pct * litresPerPercent();
   const economy = km >= 50 && litres >= 2.5 ? km / litres : null;
   return economy >= 5 && economy <= 35 ? economy : null; // outside this the readings are wrong
 }
@@ -695,41 +697,88 @@ function mapTrips(reply, esim, now, car) {
     weekTrips: week.length,
     weekChange: total(before, "km") >= 5 ? total(week, "km") / total(before, "km") - 1 : null,
     weekScore: scored.length ? scored.reduce((sum, t) => sum + t.score * t.km, 0) / total(scored, "km") : null,
-    economy: economyOf(used),
+    used: { km: used.km, pct: used.pct }, // km/l is worked out when drawing, once the car is known
     filledAtKm: used.filledAtKm,
   };
 }
-// ---------------------------------------------------------------- car colour
+// ---------------------------------------------------------------- cars and colours
 
-// Every Kushaq paint sold in India, with words that identify it. Order matters:
+// Every paint sold in India, with words that identify it. Order matters:
 // "Carbon Steel Grey" must not be read as "Steel Grey".
 const PAINTS = [
   ["Carbon Steel Matte", /matte?\b/],
   ["Carbon Steel", /carbon/],
   ["Candy White", /white/],
+  ["Arctic Silver", /arctic/],
   ["Brilliant Silver", /silver/],
   ["Steel Grey", /steel|gr[ae]y/],
   ["Cherry Red", /cherry/],
   ["Tornado Red", /red\b/],
   ["Honey Orange", /orange/],
+  ["Crystal Blue", /crystal/],
   ["Lava Blue", /blue/],
   ["Shimla Green", /green/],
+  ["Cappuccino Beige", /cappuccino|beige/],
   ["Deep Black", /black/],
 ];
-// What each shape was sold in: every paint, and those also offered with a black roof.
-const SHAPES = {
-  old: {
-    paints: ["Brilliant Silver", "Candy White", "Carbon Steel", "Carbon Steel Matte", "Deep Black", "Honey Orange", "Lava Blue", "Tornado Red"],
-    blackRoof: ["Brilliant Silver", "Candy White", "Lava Blue", "Tornado Red"],
+// shapes: what each was sold in, every paint and those also offered with a black roof.
+// faceliftYear: the first model year taken to be a facelift when nothing else tells.
+// scale: length next to the Kushaq, so a longer car is drawn longer where there is room.
+const CARS = {
+  kushaq: {
+    name: "Kushaq",
+    pictures: "cars/kushaq", // folder next to this script
+    tankLitres: 50,
+    litresPerPercent: 0.4, // the gauge reads 100% well before the tank is full, so not 0.5
+    scale: 1,
+    faceliftYear: 2026,
+    shapes: {
+      old: {
+        paints: ["Brilliant Silver", "Candy White", "Carbon Steel", "Carbon Steel Matte", "Deep Black", "Honey Orange", "Lava Blue", "Tornado Red"],
+        blackRoof: ["Brilliant Silver", "Candy White", "Lava Blue", "Tornado Red"],
+      },
+      facelift: {
+        paints: ["Brilliant Silver", "Candy White", "Carbon Steel", "Cherry Red", "Deep Black", "Lava Blue", "Shimla Green", "Steel Grey"],
+        blackRoof: ["Brilliant Silver", "Candy White", "Cherry Red", "Shimla Green", "Steel Grey"],
+      },
+    },
   },
-  facelift: {
-    paints: ["Brilliant Silver", "Candy White", "Carbon Steel", "Cherry Red", "Deep Black", "Lava Blue", "Shimla Green", "Steel Grey"],
-    blackRoof: ["Brilliant Silver", "Candy White", "Cherry Red", "Shimla Green", "Steel Grey"],
+  slavia: {
+    name: "Slavia",
+    pictures: "cars/slavia",
+    tankLitres: 45,
+    litresPerPercent: 0.36, // not measured: the Kushaq's figure for a smaller tank
+    scale: 1.07,
+    faceliftYear: 2027, // on sale from October 2026, so most 2026 cars have the old shape
+    shapes: {
+      old: {
+        paints: ["Brilliant Silver", "Candy White", "Carbon Steel", "Carbon Steel Matte", "Cherry Red", "Crystal Blue", "Deep Black", "Lava Blue", "Shimla Green", "Steel Grey", "Tornado Red"],
+        blackRoof: ["Brilliant Silver", "Candy White", "Cherry Red", "Crystal Blue", "Lava Blue", "Shimla Green", "Steel Grey", "Tornado Red"],
+      },
+      facelift: {
+        paints: ["Arctic Silver", "Brilliant Silver", "Candy White", "Cappuccino Beige", "Carbon Steel", "Cherry Red", "Deep Black", "Lava Blue", "Shimla Green", "Steel Grey"],
+        blackRoof: ["Brilliant Silver", "Candy White", "Cappuccino Beige", "Cherry Red", "Shimla Green", "Steel Grey"],
+      },
+    },
   },
 };
-const FACELIFT_YEAR = 2026;
 
-const shapesFor = ({ name, blackRoof }) => Object.keys(SHAPES).filter((shape) => SHAPES[shape][blackRoof ? "blackRoof" : "paints"].includes(name));
+let myCar = CARS.kushaq; // set by useCar for the widget being drawn
+const carName = () => SETTINGS.name || myCar.name;
+const tankLitres = () => SETTINGS.tankLitres || myCar.tankLitres;
+const litresPerPercent = () => SETTINGS.litresPerPercent || myCar.litresPerPercent;
+
+// "SLAVIA 1.0 TSI" -> "slavia"
+const carNamed = (words) => Object.keys(CARS).find((key) => String(words || "").toLowerCase().includes(key)) || null;
+
+// A car named in the widget's Parameter wins, then what was picked in the app, then the account.
+function useCar(parameter) {
+  const saved = load(STORE.paint) || {};
+  const key = carNamed(parameter) || saved.car || (load(STORE.session) || {}).model || saved.model;
+  myCar = CARS[key] || CARS.kushaq;
+}
+
+const shapesFor = ({ name, blackRoof }) => Object.keys(myCar.shapes).filter((shape) => myCar.shapes[shape][blackRoof ? "blackRoof" : "paints"].includes(name));
 const paintLabel = (paint) => paint.name + (paint.blackRoof ? " with black roof" : "");
 function paintFile({ name, blackRoof, facelift }) {
   return `${facelift ? "2026-" : ""}${name}${blackRoof ? "-black-roof" : ""}.png`.toLowerCase().replace(/ /g, "-");
@@ -752,17 +801,24 @@ function paintFrom(description) {
   return null;
 }
 
-// Any colour in a car record, whatever the service calls the field.
-function colourIn(record) {
+// Every text in a car record under a field whose name matches, whatever the service calls it.
+function textsUnder(record, pattern) {
   const found = [];
-  const search = (value, inColour) => {
-    if (inColour && text(value)) found.push(text(value));
+  const search = (value, inside) => {
+    if (inside && text(value)) found.push(text(value));
     if (value === null || typeof value !== "object") return;
-    for (const [key, child] of Object.entries(value)) search(child, inColour || /colou?r|paint/i.test(key));
+    for (const [key, child] of Object.entries(value)) search(child, inside || pattern.test(key));
   };
   search(record, false);
+  return found;
+}
+
+function colourIn(record) {
+  const found = textsUnder(record, /colou?r|paint/i);
   return found.find(paintFrom) || found[0] || null;
 }
+
+const carIn = (record) => textsUnder(record, /model|variant|name/i).map(carNamed).find(Boolean) || null;
 
 // Asks the car service first, then the Skoda account if signed in that way.
 // Saves what it finds. Returns false when nothing could be reached.
@@ -783,17 +839,18 @@ async function lookUpPaint(s) {
     });
   }
   await attempt(async () => first((await http("Find car", `${hostFor(s)}/api/v1/car?vin=${encodeURIComponent(s.vin)}`, { token: s.carToken })).cars));
-  if (!records.some(colourIn) && s.keys && s.userId) {
+  if (!(records.some(colourIn) && records.some(carIn)) && s.keys && s.userId) {
     await attempt(async () => {
       const car = (await listVehicles(s)).find((v) => v.vin === s.vin);
       const colour = car && colourIn(car.record);
-      return colour && { colour: DES.isHex(colour) ? DES.decrypt(colour, s.keys.data) : colour };
+      return car && { model: car.model, colour: colour && (DES.isHex(colour) ? DES.decrypt(colour, s.keys.data) : colour) };
     });
   }
   if (records.length === 0) return false;
   const reported = records.map(colourIn).find(Boolean) || null;
   const year = records.map((r) => number(String(findValue(r, "modelYear") || "").slice(0, 4))).find((y) => y > 2000) || null;
-  save(STORE.paint, { ...load(STORE.paint), reported, year, at: Date.now() });
+  const model = records.map(carIn).find(Boolean) || null;
+  save(STORE.paint, { ...load(STORE.paint), reported, year, model, at: Date.now() });
   return true;
 }
 
@@ -803,7 +860,8 @@ function carLook(parameter) {
   const phrase = String(parameter || "").toLowerCase().replace(/[-_\s]+/g, " ");
   const saved = load(STORE.paint) || {};
   const named = PAINTS.some(([name]) => phrase.includes(name.toLowerCase())) ? paintFrom(phrase) : null;
-  const paint = named || paintFrom(saved.picked) || paintFrom(saved.reported) || { name: "Brilliant Silver", blackRoof: false };
+  const sold = (paint) => paint && shapesFor(paint).length > 0;
+  const paint = [named, paintFrom(saved.picked), paintFrom(saved.reported)].find(sold) || { name: "Brilliant Silver", blackRoof: false };
   const asked = /\bpre ?facelift\b/.test(phrase) ? "old" : /\bfacelift\b/.test(phrase) ? "facelift" : null;
   return { ...paint, facelift: shapeOf(paint, asked ? { ...saved, shape: asked } : saved) === "facelift" };
 }
@@ -812,7 +870,7 @@ function carLook(parameter) {
 function shapeOf(paint, { shape, year }) {
   const sold = shapesFor(paint);
   if (sold.length === 1) return sold[0];
-  return shape || ((year || yearFromVin((load(STORE.session) || {}).vin)) >= FACELIFT_YEAR ? "facelift" : "old");
+  return shape || ((year || yearFromVin((load(STORE.session) || {}).vin)) >= myCar.faceliftYear ? "facelift" : "old");
 }
 
 // Returns { car, note, error }. Falls back to the last good reading when a refresh fails.
@@ -823,7 +881,8 @@ async function refresh(s) {
     if (!car.parked && last) car.parked = last.parked;
     save(STORE.last, car);
     const paint = load(STORE.paint) || {};
-    if (!paint.picked && !(paint.at > Date.now() - 30 * DAY_MS)) await lookUpPaint(s);
+    const carUnknown = !s.model && paint.model === undefined; // signed in before the script knew several cars
+    if (carUnknown || (!paint.picked && !(paint.at > Date.now() - 30 * DAY_MS))) await lookUpPaint(s);
     return { car, note: null };
   } catch (e) {
     const note = e.kind === "auth" ? "Sign in again" : e.kind === "network" ? "Offline" : "Not updated";
@@ -889,11 +948,11 @@ function kilometres(n) {
 
 function rangeKm(car) {
   const kmPerLitre = (SETTINGS.useTripEconomy && car.economy) || SETTINGS.kmPerLitre;
-  let litres = Math.min(car.fuelPct * SETTINGS.litresPerPercent, SETTINGS.tankLitres);
+  let litres = Math.min(car.fuelPct * litresPerPercent(), tankLitres());
   // While the gauge is stuck, count down from a full tank by the odometer instead.
   if (car.fuelPct > GAUGE_STUCK_ABOVE && known(car.filledAtKm) && known(car.odometerKm)) {
     const burnt = Math.max(0, car.odometerKm - car.filledAtKm) / kmPerLitre;
-    litres = Math.max(SETTINGS.tankLitres - burnt, GAUGE_STUCK_ABOVE * SETTINGS.litresPerPercent);
+    litres = Math.max(tankLitres() - burnt, GAUGE_STUCK_ABOVE * litresPerPercent());
   }
   return Math.round((litres * kmPerLitre) / 5) * 5;
 }
@@ -949,7 +1008,7 @@ async function readPicture(name) {
   for (const open of [() => FileManager.iCloud(), () => FileManager.local()]) {
     try {
       const files = open();
-      const path = files.joinPath(files.joinPath(files.documentsDirectory(), SETTINGS.pictures), name);
+      const path = files.joinPath(files.joinPath(files.documentsDirectory(), myCar.pictures), name);
       if (!files.fileExists(path)) continue;
       if (!files.isFileDownloaded(path)) await files.downloadFileFromiCloud(path);
       return files.readImage(path);
@@ -1025,9 +1084,14 @@ function addGridRow(parent, metrics) {
   }
 }
 
+// Cars differ in shape, so the height always follows from the picture itself.
 function addPicture(parent, picture, width) {
-  parent.addImage(picture).imageSize = new Size(width, Math.round((width * 196) / 480));
+  parent.addImage(picture).imageSize = new Size(width, Math.round((width * picture.size.height) / picture.size.width));
 }
+
+// The widest this picture can be drawn within a width and a height.
+const widthWithin = (picture, width, height) => Math.min(width, Math.round((height * picture.size.width) / picture.size.height));
+const scaled = (width) => Math.round(width * myCar.scale);
 
 // Fuel gauge across the full width, in stretching segments.
 function addBar(parent, f, { segments = 20, height = 6 } = {}) {
@@ -1121,7 +1185,7 @@ const DESIGNS = {
     if (!picture) return DESIGNS.minimal(w, f, options);
     const roomy = bodyHeight() > 100;
     if (small) {
-      addPicture(w, picture, roomy ? width : 98);
+      addPicture(w, picture, roomy ? width : widthWithin(picture, width, 40));
       const line = w.addStack();
       line.centerAlignContent();
       put(line, f.fuel, 22, f.fuelColor, "bold");
@@ -1136,7 +1200,7 @@ const DESIGNS = {
     put(left, f.fuel, 34, f.fuelColor, "bold");
     put(left, f.rangeText, 12, look.dim);
     body.addSpacer();
-    addPicture(body, picture, Math.round(width * (roomy ? 0.54 : 0.49)));
+    addPicture(body, picture, scaled(width * (roomy ? 0.54 : 0.49)));
     w.addSpacer(roomy ? 6 : 3);
     addBar(w, f);
   },
@@ -1170,8 +1234,9 @@ const DESIGNS = {
       addRow(right, "Battery", f.battery, f.batteryColor);
       return;
     }
-    // As large as fits above the metrics, which need about 40 points.
-    const carWidth = Math.min(width - diameter - 16, Math.round(((height - 40) * 480) / 196));
+    // As large as fits above the metrics, which need about 40 points, and between
+    // the two spacers, which need 8 each.
+    const carWidth = widthWithin(picture, width - diameter - 32, height - 40);
     const line = right.addStack();
     line.addSpacer();
     addPicture(line, picture, carWidth);
@@ -1210,7 +1275,7 @@ const MAPS = {
     search: (words) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(words)}`,
   },
   apple: {
-    show: (place) => `https://maps.apple.com/?ll=${place}&q=${encodeURIComponent(SETTINGS.name)}`,
+    show: (place) => `https://maps.apple.com/?ll=${place}&q=${encodeURIComponent(carName())}`,
     directions: (place) => `https://maps.apple.com/?daddr=${place}`,
     search: (words) => `https://maps.apple.com/?q=${encodeURIComponent(words)}`,
   },
@@ -1319,12 +1384,12 @@ function modernWidget({ car, note, picture }, family, facts) {
   };
 
   if (family === "small") {
-    spread(w, [SETTINGS.name, 16, look.main, "semibold"], [f.fuel, 16, f.fuelColor, "bold"]);
+    spread(w, [carName(), 16, look.main, "semibold"], [f.fuel, 16, f.fuelColor, "bold"]);
     w.addSpacer(3);
     addBar(w, f, { segments: 10 });
     w.addSpacer();
     if (picture) {
-      addPicture(w, picture, screen >= 390 ? width : 98);
+      addPicture(w, picture, screen >= 390 ? width : widthWithin(picture, width, 40));
       w.addSpacer();
     }
     put(w, `${f.range} left (est.)`, 13, look.main, "semibold");
@@ -1338,12 +1403,12 @@ function modernWidget({ car, note, picture }, family, facts) {
       w.setPadding(0, 16, 0, 16);
       w.addSpacer();
     }
-    const carWidth = Math.round(width * (screen >= 390 ? 0.57 : 0.5));
+    const carWidth = scaled(width * (screen >= 390 ? 0.57 : 0.5));
     const top = w.addStack();
     top.centerAlignContent();
     const left = top.addStack();
     left.layoutVertically();
-    put(left, SETTINGS.name, screen >= 390 ? 21 : 17, look.main, "semibold");
+    put(left, carName(), screen >= 390 ? 21 : 17, look.main, "semibold");
     left.addSpacer(2);
     const fuel = left.addStack();
     fuel.centerAlignContent();
@@ -1372,7 +1437,7 @@ function modernWidget({ car, note, picture }, family, facts) {
     return w;
   }
 
-  spread(w, [SETTINGS.name, 22, look.main, "semibold"], [updated, 11, updatedColor]);
+  spread(w, [carName(), 22, look.main, "semibold"], [updated, 11, updatedColor]);
   if (status) put(w, status, 13, statusColor);
   w.addSpacer(8);
   if (picture) {
@@ -1380,7 +1445,7 @@ function modernWidget({ car, note, picture }, family, facts) {
     const height = (screen >= 428 ? 354 : screen >= 390 ? 326 : 296) - 245;
     const line = w.addStack();
     line.addSpacer();
-    addPicture(line, picture, Math.min(Math.round(width * 0.92), Math.round((height * 480) / 196)));
+    addPicture(line, picture, widthWithin(picture, Math.round(width * 0.92), height));
     line.addSpacer();
     w.addSpacer(8);
   }
@@ -1524,7 +1589,7 @@ function addTile(parent, label, value, detail) {
   tile.addSpacer();
 }
 
-const fuelUsed = (trip) => (trip && known(trip.fuelDrop) && trip.fuelDrop > 0 ? `${(trip.fuelDrop * SETTINGS.litresPerPercent).toFixed(1)} L` : "—");
+const fuelUsed = (trip) => (trip && known(trip.fuelDrop) && trip.fuelDrop > 0 ? `${(trip.fuelDrop * litresPerPercent()).toFixed(1)} L` : "—");
 const tripDetail = (trip) => (trip ? `${trip.minutes} min · ${hourMinute(trip.at)}` : null);
 
 const DATA_DESIGNS = {
@@ -1586,7 +1651,7 @@ const DATA_DESIGNS = {
   // Three nested rings.
   activity(w, car, f, { small, note }) {
     const rings = ringsOf(car, f);
-    addHeading(w, SETTINGS.name, car, f, note, small);
+    addHeading(w, carName(), car, f, note, small);
     w.addSpacer();
     if (small) {
       const line = w.addStack();
@@ -1702,7 +1767,7 @@ const DATA_DESIGNS = {
 
 // Large version of the data designs: a bit of everything.
 function addDashboard(w, car, f, { picture, width, note }) {
-  addHeading(w, SETTINGS.name, car, f, note);
+  addHeading(w, carName(), car, f, note);
   w.addSpacer(4);
   const top = w.addStack();
   top.centerAlignContent();
@@ -1712,7 +1777,7 @@ function addDashboard(w, car, f, { picture, width, note }) {
   put(fuel, `${f.range} left`, 13, look.main);
   if (f.parkedAt) put(fuel, `Parked ${f.parked}`, 11, look.dim);
   top.addSpacer();
-  if (picture) addPicture(top, picture, Math.round(width * 0.5));
+  if (picture) addPicture(top, picture, scaled(width * 0.5));
   w.addSpacer(6);
   addBar(w, f, { height: 7 });
   w.addSpacer();
@@ -1757,7 +1822,7 @@ function lockScreenWidget({ car, note }, family) {
     line.addSpacer();
   } else {
     const line = w.addStack();
-    put(line, SETTINGS.name, 14, look.main, "semibold");
+    put(line, carName(), 14, look.main, "semibold");
     line.addSpacer();
     put(line, f.fuel, 14, look.main, "bold");
     w.addSpacer(3);
@@ -1795,7 +1860,7 @@ function layOut({ car, note, picture }, family, { design, theme }) {
 
   const head = w.addStack();
   head.centerAlignContent();
-  put(head, SETTINGS.name, 14, look.accent, "semibold");
+  put(head, carName(), 14, look.accent, "semibold");
   head.addSpacer();
   if (car.checkEngine) put(head, small ? "⚠︎ Engine" : "⚠︎ Check engine", 12, look.bad, "semibold");
   else if (f.driving) put(head, "Driving", 12, look.accent, "semibold");
@@ -1959,6 +2024,7 @@ async function signInToDongleService(s) {
     const cars = (reply.list || reply.cars || []).filter((c) => isObject(c) && text(c.vin));
     const car = await pickCar(cars.map((c) => ({ vin: text(c.vin), model: text(c.model) || "Car", id: text(c.carId) || text(c._id) || text(c.id) })));
     s.vin = car.vin;
+    s.model = carNamed(car.model);
     s.carId = car.id;
   }
   await connectCar(s);
@@ -1977,6 +2043,7 @@ async function signInToSkoda(s) {
   if (!confirmed) return false;
   const car = await pickCar(await listVehicles(s));
   s.vin = car.vin;
+  s.model = carNamed(car.model);
   s.carPhone = car.phone;
   await connectCar(s);
   return true;
@@ -2009,15 +2076,18 @@ async function signIn() {
     await signInToDongleService(s);
   }
   const before = load(STORE.session);
-  const { picked, shape } = load(STORE.paint) || {};
+  const { car, picked, shape } = load(STORE.paint) || {};
   forget(STORE.last);
   forget(STORE.paint); // look the colour up again, but keep a choice made for this car
-  if ((picked || shape) && (!before || before.vin === s.vin)) save(STORE.paint, { picked, shape });
+  if ((car || picked || shape) && (!before || before.vin === s.vin)) save(STORE.paint, { car, picked, shape });
   save(STORE.session, s);
   return s;
 }
 async function draw(result, family, style) {
-  return carWidget({ ...result, picture: await loadPicture(style.theme, carLook(style.parameter)) }, family, style);
+  useCar(style.parameter);
+  const { used, economy } = result.car;
+  const car = { ...result.car, economy: used ? economyOf(used) : economy };
+  return carWidget({ ...result, car, picture: await loadPicture(style.theme, carLook(style.parameter)) }, family, style);
 }
 
 async function showPreview(result, family) {
@@ -2039,7 +2109,7 @@ async function changeDesign() {
 
 const SHAPE_LABELS = { old: "Before the 2026 facelift", facelift: "2026 facelift" };
 
-// Colour and shape are separate choices; each can be left on automatic.
+// Car, colour and shape are separate choices; each can be left on automatic.
 async function changeCar() {
   const session = load(STORE.session);
   let found = false;
@@ -2047,6 +2117,7 @@ async function changeCar() {
     if (!session.carToken || !session.carId) await renewAccess(session).catch(() => {});
     found = await lookUpPaint(session);
   }
+  useCar();
   const saved = load(STORE.paint) || {};
   const year = saved.year || yearFromVin((session || {}).vin);
   const facts = [saved.reported || "no colour", year ? `model year ${year}` : "no model year"].join(", ");
@@ -2054,25 +2125,32 @@ async function changeCar() {
 
   const look = carLook();
   const own = (isOwn) => (isOwn ? "" : " (automatic)");
-  const options = [`Colour: ${paintLabel(look)}${own(saved.picked)}`, `Shape: ${SHAPE_LABELS[look.facelift ? "facelift" : "old"]}${own(saved.shape)}`];
-  if (saved.picked || saved.shape) options.push("Reset both to automatic");
-  const setting = await choose(`Car colour and shape\n\n${explanation}`, options);
+  const options = [`Car: ${myCar.name}${own(saved.car)}`, `Colour: ${paintLabel(look)}${own(saved.picked)}`, `Shape: ${SHAPE_LABELS[look.facelift ? "facelift" : "old"]}${own(saved.shape)}`];
+  if (saved.car || saved.picked || saved.shape) options.push("Reset all to automatic");
+  const setting = await choose(`Car, colour and shape\n\n${explanation}`, options);
   if (setting === -1) return;
 
-  const change = setting === 0 ? await pickColour(saved) : setting === 1 ? await pickShape(look) : { picked: null, shape: null };
+  const change = await [pickModel, () => pickColour(saved), () => pickShape(look), () => ({ car: null, picked: null, shape: null })][setting]();
   if (!change) return;
   save(STORE.paint, { ...saved, ...change });
+  useCar();
 
   const file = paintFile(carLook());
   if (!(await readPicture(file))) {
-    await tell("Picture needed", `Add ${SETTINGS.pictures}/${file} to the Scriptable folder in iCloud Drive. Until then the widget shows another picture, or none.`);
+    await tell("Picture needed", `Add ${myCar.pictures}/${file} to the Scriptable folder in iCloud Drive. Until then the widget shows another picture, or none.`);
   }
   const last = load(STORE.last);
   await showPreview(last ? { car: last, note: null } : sampleCar(), "medium");
 }
 
+async function pickModel() {
+  const keys = Object.keys(CARS);
+  const index = await choose("Car", ["Automatic (from your account)", ...keys.map((key) => CARS[key].name)]);
+  return index === -1 ? null : { car: index === 0 ? null : keys[index - 1] };
+}
+
 async function pickColour(saved) {
-  const names = PAINTS.map(([name]) => name).sort();
+  const names = PAINTS.map(([name]) => name).filter((name) => shapesFor({ name }).length > 0).sort();
   const labels = names.map((name) => {
     const sold = shapesFor({ name });
     return sold.length === 1 ? `${name} (${sold[0] === "old" ? "before facelift" : "facelift"} only)` : name;
@@ -2084,7 +2162,7 @@ async function pickColour(saved) {
 
   const paint = { name: names[index - 1], blackRoof: false };
   const shape = shapeOf(paint, saved);
-  if (SHAPES[shape].blackRoof.includes(paint.name)) {
+  if (myCar.shapes[shape].blackRoof.includes(paint.name)) {
     const roof = await choose("Roof", ["Same colour", "Black"]);
     if (roof === -1) return null;
     paint.blackRoof = roof === 1;
@@ -2103,15 +2181,16 @@ async function pickShape(look) {
   return { shape };
 }
 async function runInApp() {
+  useCar();
   const session = load(STORE.session);
   const actions = session
-    ? ["Medium preview", "Small preview", "Large preview", "Change design", "Car colour and shape", "Sign in again", "Sign out and erase"]
-    : ["Sign in", "See sample widget", "Change design", "Car colour and shape"];
-  const picked = actions[await choose(`${SETTINGS.name} widget`, actions)];
+    ? ["Medium preview", "Small preview", "Large preview", "Change design", "Car, colour and shape", "Sign in again", "Sign out and erase"]
+    : ["Sign in", "See sample widget", "Change design", "Car, colour and shape"];
+  const picked = actions[await choose(`${carName()} widget`, actions)];
 
   if (!picked) return;
   if (picked === "Change design") return changeDesign();
-  if (picked === "Car colour and shape") return changeCar();
+  if (picked === "Car, colour and shape") return changeCar();
   if (picked === "See sample widget") return showPreview(sampleCar(), "medium");
   if (picked === "Sign out and erase") {
     Object.values(STORE).forEach(forget);
@@ -2128,12 +2207,13 @@ async function runInWidget() {
   const families = ["small", "large", "accessoryCircular", "accessoryRectangular", "accessoryInline"];
   const family = families.includes(config.widgetFamily) ? config.widgetFamily : "medium";
   const style = styleFrom(args.widgetParameter);
+  useCar(style.parameter);
   if (style.demo) return draw(sampleCar(), family, style);
   const session = load(STORE.session);
   look = lookFor(style.theme);
-  if (!session) return messageWidget(SETTINGS.name, "Open this script in Scriptable to sign in.");
+  if (!session) return messageWidget(carName(), "Open this script in Scriptable to sign in.");
   const result = await refresh(session);
-  return result.car ? draw(result, family, style) : messageWidget(SETTINGS.name, result.error.message);
+  return result.car ? draw(result, family, style) : messageWidget(carName(), result.error.message);
 }
 if (config.runsInWidget) {
   const w = await runInWidget();

@@ -16,19 +16,21 @@ Read [README.md](README.md) first for what the widget does, its settings and its
 
 | Path | Contents |
 |---|---|
-| `widgets/kushaq-widget.js` | The whole widget. `SETTINGS` is at the top; sections are marked with `// -----` lines |
+| `widgets/openWidgetVAG.js` | The whole widget. `SETTINGS` is at the top, `CARS` lists the cars; sections are marked with `// -----` lines |
 | `widgets/cars/<car>/` | Car pictures, made by `tools/pictures/recolour.js` |
-| `tests/kushaq-widget.test.js` | Tests that run the real script against a fake service |
+| `tests/openWidgetVAG.test.js` | Tests that run the real script against a fake service |
 | `tools/preview.js`, `preview.html` | PC preview |
 | `tools/scriptable.js` | Stand-ins for the Scriptable APIs, used by the tests and the preview |
 | `tools/pictures/` | Picture tools. The only folder that needs `npm install` |
 
 If the script starts using another Scriptable API, add it to `tools/scriptable.js` too.
 
+The saved data is still named `kushaq.*`, from when that was the only car. Renaming it would sign everyone out.
+
 ## Checking a change
 
 ```sh
-node --test tests/kushaq-widget.test.js
+node --test tests/openWidgetVAG.test.js
 node tools/preview.js
 ```
 
@@ -54,12 +56,21 @@ The car sends only a fuel percentage: no litres, km/l or range. These choices ca
 |---|---|
 | Ignore readings above 95% | The gauge sticks near 100% for about 150 km after a refuel. Counting those kilometres made the range go *up* while driving |
 | Compare levels across trips, not only within them | The gauge often drops while the car is parked |
-| 0.4 litres per 1%, not 50 ÷ 100 | One measured refuel. The tank holds more fuel above the gauge's 100% |
+| 0.4 litres per 1% on the Kushaq, not 50 ÷ 100 | One measured refuel. The tank holds more fuel above the gauge's 100% |
+| 0.36 on the Slavia | Not measured. The same share of its 45-litre tank |
 | Four weeks, not one | The gauge moves in 2-3% steps. One old trip leaving a seven-day window moved the range by over 100 km |
 | Odometer, not the trip's own distance | The two disagree by several kilometres on some trips |
 | After a refuel, count from the start of that trip | Where the refuel happened is unknown, and this keeps the range on the low side |
 
 Readings below about 35% have not been checked. More measured refuels would improve `litresPerPercent`.
+
+Km/l is worked out when drawing, not when reading the car, because it depends on which car it is and that can be learned later.
+
+## Cars of different shapes
+
+- Never stretch a picture. Use `addPicture`, which takes the height from the picture, and `widthWithin` where height is what limits it.
+- The Slavia is longer and lower than the Kushaq. `scale` draws it longer where there is room; elsewhere it is the same width and the spare height goes to the gaps.
+- Check every design with both cars, at 375, 393 and 430 points wide. The preview has a **Car** menu, and `/sample` takes a `screen` width.
 
 ## iPhone and Scriptable quirks
 
@@ -76,7 +87,7 @@ Readings below about 35% have not been checked. More measured refuels would impr
 - Lock Screen widgets, and tapping the Find car, Directions, Fuel and Refresh buttons
 - eSIM cars
 - How Škoda's account describes two-tone (black roof) paint
-- Any car other than one pre-facelift Kushaq
+- Any car other than one pre-facelift Kushaq. For the Slavia that includes the model name the service reports, its colours and its fuel figures
 
 Remove items from this list once someone confirms them.
 
@@ -85,7 +96,7 @@ Remove items from this list once someone confirms them.
 ```sh
 cd tools/pictures
 npm install
-node recolour.js        # paints source/*.png in every colour, into widgets/cars/kushaq
+node recolour.js        # paints source/*.png in every colour, into widgets/cars
 node readme-images.js   # redraws docs/*.png from the preview's sample data
 ```
 

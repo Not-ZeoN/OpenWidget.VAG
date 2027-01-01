@@ -52,6 +52,9 @@
     <pre id="log"></pre>
   </div>
 
+  <h2>Sample widgets</h2>
+  <label>Car <select id="car"><option value="kushaq">Kushaq</option><option value="slavia">Slavia</option></select></label>
+
   <div id="gallery"></div>
 </main>
 <script>
@@ -212,7 +215,7 @@ async function gallery() {
       stage.append(Object.assign(document.createElement("span"), { textContent: label }), widgets);
       row.append(stage);
       for (const family of ["bento", "modern", "modern2"].includes(design) ? ["small", "medium", "large"] : ["small", "medium"]) {
-        const style = encodeURIComponent(`${design} ${stageClass === "light" || stageClass === "dark" ? "auto" : theme}`);
+        const style = encodeURIComponent(`${car} ${design} ${stageClass === "light" || stageClass === "dark" ? "auto" : theme}`);
         widgets.append(drawWidget(await (await fetch(`/sample?family=${family}&style=${style}`)).json(), family));
       }
     }
@@ -223,25 +226,39 @@ async function lockScreen() {
   const stage = Object.assign(document.createElement("div"), { className: "stage wallpaper row", id: "lock" });
   $("gallery").append(heading, stage);
   for (const family of ["accessoryCircular", "accessoryRectangular", "accessoryInline"])
-    stage.append(drawWidget(await (await fetch(`/sample?family=${family}&style=`)).json(), family));
+    stage.append(drawWidget(await (await fetch(`/sample?family=${family}&style=${car}`)).json(), family));
 }
-const SHAPES = [
-  ["Facelift colours, 2026 on", "facelift", ["Brilliant Silver", "Candy White", "Carbon Steel", "Cherry Red", "Deep Black", "Lava Blue", "Shimla Green", "Steel Grey"], ["Brilliant Silver", "Candy White", "Cherry Red", "Shimla Green", "Steel Grey"]],
-  ["Pre-facelift colours, 2021 to 2025", "pre-facelift", ["Brilliant Silver", "Candy White", "Carbon Steel", "Carbon Steel Matte", "Deep Black", "Honey Orange", "Lava Blue", "Tornado Red"], ["Brilliant Silver", "Candy White", "Lava Blue", "Tornado Red"]],
-];
+const COLOURS = {
+  kushaq: [
+    ["Facelift colours, 2026 on", "facelift", ["Brilliant Silver", "Candy White", "Carbon Steel", "Cherry Red", "Deep Black", "Lava Blue", "Shimla Green", "Steel Grey"], ["Brilliant Silver", "Candy White", "Cherry Red", "Shimla Green", "Steel Grey"]],
+    ["Pre-facelift colours, 2021 to 2025", "pre-facelift", ["Brilliant Silver", "Candy White", "Carbon Steel", "Carbon Steel Matte", "Deep Black", "Honey Orange", "Lava Blue", "Tornado Red"], ["Brilliant Silver", "Candy White", "Lava Blue", "Tornado Red"]],
+  ],
+  slavia: [
+    ["Facelift colours, late 2026 on", "facelift", ["Arctic Silver", "Brilliant Silver", "Candy White", "Cappuccino Beige", "Carbon Steel", "Cherry Red", "Deep Black", "Lava Blue", "Shimla Green", "Steel Grey"], ["Brilliant Silver", "Candy White", "Cappuccino Beige", "Cherry Red", "Shimla Green", "Steel Grey"]],
+    ["Pre-facelift colours, 2022 to 2026", "pre-facelift", ["Brilliant Silver", "Candy White", "Carbon Steel", "Carbon Steel Matte", "Cherry Red", "Crystal Blue", "Deep Black", "Lava Blue", "Shimla Green", "Steel Grey", "Tornado Red"], ["Brilliant Silver", "Candy White", "Cherry Red", "Crystal Blue", "Lava Blue", "Shimla Green", "Steel Grey", "Tornado Red"]],
+  ],
+};
+// The chosen car is kept in the address, so a reload shows it again.
+const car = COLOURS[location.hash.slice(1)] ? location.hash.slice(1) : "kushaq";
+$("car").value = car;
+$("car").onchange = () => {
+  location.hash = $("car").value;
+  location.reload();
+};
 async function colours() {
-  for (const [title, shape, plain, blackRoof] of SHAPES) {
+  for (const [title, shape, plain, blackRoof] of COLOURS[car]) {
     const heading = Object.assign(document.createElement("h2"), { textContent: `${title} (sample data)` });
     const row = Object.assign(document.createElement("div"), { className: "row", id: `colours-${shape}` });
     $("gallery").append(heading, row);
     for (const colour of [...plain, ...blackRoof.map((c) => `${c} black roof`)]) {
       const stage = Object.assign(document.createElement("div"), { className: "stage dark" });
       stage.append(Object.assign(document.createElement("span"), { textContent: colour }));
-      stage.append(drawWidget(await (await fetch(`/sample?family=medium&style=${encodeURIComponent(`modern2 ${colour} ${shape}`)}`)).json(), "medium"));
+      stage.append(drawWidget(await (await fetch(`/sample?family=medium&style=${encodeURIComponent(`${car} modern2 ${colour} ${shape}`)}`)).json(), "medium"));
       row.append(stage);
     }
   }
-}colours().then(gallery).then(lockScreen);
+}
+colours().then(gallery).then(lockScreen);
 poll();
 </script>
 </html>

@@ -7,7 +7,7 @@ const { mkdirSync, readdirSync, readFileSync } = require("node:fs");
 const { join, resolve } = require("node:path");
 
 const ROOT = join(__dirname, "..", "..");
-const CARS = join(ROOT, "widgets", "cars", "kushaq");
+const CARS = join(ROOT, "widgets", "cars");
 const OUT = resolve(process.argv[2] || join(ROOT, "docs"));
 const PORT = 4199;
 
@@ -32,6 +32,12 @@ const title = (name) => name.replace(/^./, (c) => c.toUpperCase()).replace(/(\d)
 
 const SHOTS = {
   "hero.png": [2, [{ style: "modern2 dark" }, { style: "modern2 light" }]],
+  "cars.png": [2, [
+    { caption: "Kushaq", style: "modern2 dark lava blue" },
+    { caption: "Slavia", style: "slavia modern2 dark crystal blue" },
+    { caption: "Kushaq, 2026 facelift", style: "modern2 dark cherry red" },
+    { caption: "Slavia, 2026 facelift", style: "slavia modern2 dark arctic silver" },
+  ]],
   "designs.png": [3, ALL_DESIGNS.map((design) => ({ caption: title(design), style: `${design} dark` }))],
   "sizes.png": [3, [
     { caption: "Small", family: ["small"], style: "modern2 dark" },
@@ -84,18 +90,18 @@ async function drawColours(groups) {
   await Promise.all([...host.querySelectorAll("img")].map((image) => image.decode()));
 }
 
-function carPictures(facelift) {
-  return readdirSync(CARS)
+function carPictures(car, facelift) {
+  return readdirSync(join(CARS, car))
     .filter((file) => file.startsWith("2026-") === facelift && !file.includes("clear"))
     .map((file) => ({
       caption: title(file.replace(/^2026-|\.png$/g, "").replace(/-/g, " ")),
-      src: `data:image/png;base64,${readFileSync(join(CARS, file), "base64")}`,
+      src: `data:image/png;base64,${readFileSync(join(CARS, car, file), "base64")}`,
     }));
 }
 
 async function main() {
   mkdirSync(OUT, { recursive: true });
-  const preview = spawn(process.execPath, [join(ROOT, "tools", "preview.js"), join(ROOT, "widgets", "kushaq-widget.js"), String(PORT)], { stdio: ["ignore", "pipe", "inherit"] });
+  const preview = spawn(process.execPath, [join(ROOT, "tools", "preview.js"), join(ROOT, "widgets", "openWidgetVAG.js"), String(PORT)], { stdio: ["ignore", "pipe", "inherit"] });
   let browser;
   try {
     await new Promise((ready, failed) => {
@@ -112,7 +118,8 @@ async function main() {
       console.log(name);
     };
     for (const [name, [columns, items]] of Object.entries(SHOTS)) await shoot(name, "#shot", drawShot, { columns, items });
-    await shoot("colours.png", "#colours", drawColours, [["Before the 2026 facelift", carPictures(false)], ["2026 facelift", carPictures(true)]]);
+    for (const [name, car] of [["colours.png", "kushaq"], ["colours-slavia.png", "slavia"]])
+      await shoot(name, "#colours", drawColours, [["Before the 2026 facelift", carPictures(car, false)], ["2026 facelift", carPictures(car, true)]]);
   } finally {
     if (browser) await browser.close();
     preview.kill();
