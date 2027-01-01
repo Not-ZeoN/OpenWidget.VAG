@@ -4,14 +4,14 @@
 
 iPhone and CarPlay widgets for connected Škoda cars in India: fuel, range, trips and where you parked, without opening the app.
 
-![Kushaq, Slavia and Kylaq on the Modern 2 widget, in dark and light](docs/hero.png)
+![Three iPhones showing fuel, range and trip widgets: a blue Kushaq, a red Slavia and a green Kylaq](docs/hero.png)
 
 It is one script for [Scriptable](https://apps.apple.com/app/scriptable/id1405459188), a free iPhone app. You don't need a Mac, a developer account or a server.
 
 > [!IMPORTANT]
 > **This is unofficial.** It is not made or endorsed by Škoda Auto or Volkswagen. It uses the private service behind the MyŠkoda Plus app, with your own account. That may be against their terms, and it can stop working at any time. For personal use, at your own risk.
 
-All pictures here use sample data and come from the PC preview. An iPhone draws fonts and spacing slightly differently.
+All pictures here use sample data and come from the PC preview. The iPhones above are drawings. An iPhone draws fonts and spacing slightly differently.
 
 ## Will it work with my car?
 

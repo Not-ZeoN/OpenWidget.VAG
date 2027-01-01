@@ -104,4 +104,4 @@ node readme-images.js   # redraws docs/*.png from the preview's sample data
 
 - The master pictures in `source/` are AI-generated. `recolour.js` finds the paint using hand-drawn outlines, so a new master picture needs new outlines.
 - `recolour.js` gives identical pictures every time. If a picture changes unexpectedly, something is wrong.
-- `readme-images.js` shows the current time, so its pictures always differ. Only commit them when the design or sample data has changed.
+- `readme-images.js` shows the current time, so its pictures always differ, except `hero.png`. That one is laid out in `phones.js` and needs Windows for its icons. Only commit them when the design or sample data has changed.
