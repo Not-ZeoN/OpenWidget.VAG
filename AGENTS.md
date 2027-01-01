@@ -57,7 +57,7 @@ The car sends only a fuel percentage: no litres, km/l or range. These choices ca
 | Ignore readings above 95% | The gauge sticks near 100% for about 150 km after a refuel. Counting those kilometres made the range go *up* while driving |
 | Compare levels across trips, not only within them | The gauge often drops while the car is parked |
 | 0.4 litres per 1% on the Kushaq, not 50 ÷ 100 | One measured refuel. The tank holds more fuel above the gauge's 100% |
-| 0.36 on the Slavia | Not measured. The same share of its 45-litre tank |
+| 0.36 on the Slavia and Kylaq | Not measured. The same share of their 45-litre tank |
 | Four weeks, not one | The gauge moves in 2-3% steps. One old trip leaving a seven-day window moved the range by over 100 km |
 | Odometer, not the trip's own distance | The two disagree by several kilometres on some trips |
 | After a refuel, count from the start of that trip | Where the refuel happened is unknown, and this keeps the range on the low side |
@@ -69,8 +69,10 @@ Km/l is worked out when drawing, not when reading the car, because it depends on
 ## Cars of different shapes
 
 - Never stretch a picture. Use `addPicture`, which takes the height from the picture, and `widthWithin` where height is what limits it.
-- The Slavia is longer and lower than the Kushaq. `scale` draws it longer where there is room; elsewhere it is the same width and the spare height goes to the gaps.
-- Check every design with both cars, at 375, 393 and 430 points wide. The preview has a **Car** menu, and `/sample` takes a `screen` width.
+- The Slavia is longer and lower than the Kushaq, and the Kylaq shorter. `scale` shows that where there is room; elsewhere they are all the same width and any spare height goes to the gaps.
+- A car without a facelift has only the `old` shape in `CARS`, and its menu leaves out **Shape**.
+- Some Kylaq colours were only sold with a black roof. List those under `blackRoof` only.
+- Check every design with every car, at 375, 393 and 430 points wide. The preview has a **Car** menu, and `/sample` takes a `screen` width.
 
 ## iPhone and Scriptable quirks
 
@@ -87,7 +89,7 @@ Km/l is worked out when drawing, not when reading the car, because it depends on
 - Lock Screen widgets, and tapping the Find car, Directions, Fuel and Refresh buttons
 - eSIM cars
 - How Škoda's account describes two-tone (black roof) paint
-- Any car other than one pre-facelift Kushaq. For the Slavia that includes the model name the service reports, its colours and its fuel figures
+- Any car other than one pre-facelift Kushaq. For the Slavia and Kylaq that includes the model name the service reports, their colours and their fuel figures
 
 Remove items from this list once someone confirms them.
 

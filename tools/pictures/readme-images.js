@@ -37,6 +37,8 @@ const SHOTS = {
     { caption: "Slavia", style: "slavia modern2 dark crystal blue" },
     { caption: "Kushaq, 2026 facelift", style: "modern2 dark cherry red" },
     { caption: "Slavia, 2026 facelift", style: "slavia modern2 dark arctic silver" },
+    { caption: "Kylaq", style: "kylaq modern2 dark olive gold" },
+    { caption: "Kylaq with black roof", style: "kylaq modern2 dark cappuccino beige" },
   ]],
   "designs.png": [3, ALL_DESIGNS.map((design) => ({ caption: title(design), style: `${design} dark` }))],
   "sizes.png": [3, [
@@ -118,6 +120,7 @@ async function main() {
       console.log(name);
     };
     for (const [name, [columns, items]] of Object.entries(SHOTS)) await shoot(name, "#shot", drawShot, { columns, items });
+    await shoot("colours-kylaq.png", "#colours", drawColours, [["Kylaq", carPictures("kylaq", false)]]);
     for (const [name, car] of [["colours.png", "kushaq"], ["colours-slavia.png", "slavia"]])
       await shoot(name, "#colours", drawColours, [["Before the 2026 facelift", carPictures(car, false)], ["2026 facelift", carPictures(car, true)]]);
   } finally {

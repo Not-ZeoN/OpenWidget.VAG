@@ -586,7 +586,7 @@ test("every colour of every car and shape has its picture in the widgets folder"
     }
 });
 
-const shownCar = (r) => [r.text.match(/Kushaq|Slavia/)[0], /\[docs\/cars\/(.*?)\]/.exec(r.text)[1]];
+const shownCar = (r) => [r.text.match(/Kushaq|Slavia|Kylaq/)[0], /\[docs\/cars\/(.*?)\]/.exec(r.text)[1]];
 
 test("the car follows the account, and a widget can name another", async () => {
   const shown = async (record, { parameter, ...extra } = {}) => {
@@ -610,6 +610,26 @@ test("a 2026 Slavia has the old shape unless its colour says otherwise", async (
   assert.equal(await shown("2027", "Candy White"), "slavia/2026-candy-white.png");
 });
 
+test("a Kylaq colour sold only with a black roof always gets one", async () => {
+  const shown = async (colour, parameter) => {
+    const server = fakeServer({ "cars/user-mapped": () => ({ body: [{ vin: VIN, carId: "car-1", model: "Kylaq", modelYear: "2027", colour }] }) });
+    return shownCar(await run({ server, keychain: signedIn({ route: "dongle-code", keys: undefined }), picture: true, parameter }));
+  };
+  assert.deepEqual(await shown("Steel Grey"), ["Kylaq", "kylaq/steel-grey-black-roof.png"]);
+  assert.deepEqual(await shown("Olive Gold"), ["Kylaq", "kylaq/olive-gold.png"]);
+  assert.deepEqual(await shown("Olive Gold", "cappuccino beige facelift"), ["Kylaq", "kylaq/cappuccino-beige-black-roof.png"]); // there is no facelift
+  assert.deepEqual(await shown("Steel Grey", "kushaq"), ["Kushaq", "kushaq/2026-steel-grey.png"]);
+});
+
+test("the Kylaq's menu has no shape, and does not ask about a roof it cannot choose", async () => {
+  const keychain = signedIn({ route: "dongle-code", keys: undefined });
+  const server = fakeServer(inventory({ model: "Kylaq" }));
+  const change = (...answers) => run({ server, keychain, inWidget: false, picture: true, answers: [4, ...answers] });
+  const steelGrey = 9; // after Automatic and eight others
+  assert.equal(shownCar(await change(1, steelGrey))[1], "kylaq/steel-grey-black-roof.png");
+  assert.equal(shownCar(await change(2))[1], "kylaq/brilliant-silver.png"); // third is Reset, not Shape
+});
+
 test("signing in remembers which car it is", async () => {
   const keychain = new Map();
   const server = fakeServer({ getUserInfoEncryption: () => ({ body: { data: des.encrypt(JSON.stringify({ vehicle: [{ vinNo: VIN, model: "Slavia" }] }), KEYS.request) } }) });
@@ -629,6 +649,7 @@ test("pictures keep their own proportions in every design", async () => {
   for (const family of ["small", "medium", "large"])
     for (const design of ["modern", "modern2", "classic", "showroom", "ring", "bento"]) {
       const r = await run({ parameter: `${design} slavia demo`, family, picture: { width: 480, height: 166 } });
+      if (family === "medium") assert.ok(r.pictures.length > 0, `${design} ${family}`);
       for (const { width, height } of r.pictures) assert.ok(Math.abs(height - (width * 166) / 480) <= 0.5, `${design} ${family}: ${width} x ${height}`);
     }
 });

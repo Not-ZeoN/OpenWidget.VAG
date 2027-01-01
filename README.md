@@ -18,9 +18,9 @@ All pictures here use sample data and come from the PC preview. An iPhone draws 
 | | Status |
 |---|---|
 | Škoda Kushaq with the plug-in dongle (OBD port) | Works. Tested on one car, a 2023 Style 1.0 TSI |
-| Škoda Slavia with the plug-in dongle | Pictures, colours and tank size are included, but it is untested on a real car |
-| Either car with a factory eSIM | Code is included, but untested |
-| Kylaq and others | No pictures or settings yet, see [Adding another car](#adding-another-car) |
+| Škoda Slavia or Kylaq with the plug-in dongle | Pictures, colours and tank size are included, but untested on a real car |
+| Any of these with a factory eSIM | Code is included, but untested |
+| Other cars | No pictures or settings yet, see [Adding another car](#adding-another-car) |
 | Cars outside India | No. They use a different service, which has an [official API](https://public.api.connect.skoda-auto.cz/docs) |
 
 You need an active connected-car plan, and live car data showing in **MyŠkoda Plus**.
@@ -40,7 +40,9 @@ The widget is **read-only**. It cannot lock the car or start the engine or AC.
        ├── kushaq/
        │   ├── brilliant-silver.png
        │   └── ...
-       └── slavia/
+       ├── slavia/
+       │   └── ...
+       └── kylaq/
            └── ...
    ```
 
@@ -108,7 +110,7 @@ It is for viewing only. Tapping it won't open MyŠkoda Plus or the map, because 
 
 ## Cars and colours
 
-![Kushaq and Slavia, before and after the facelift](docs/cars.png)
+![Kushaq and Slavia, before and after the facelift, and Kylaq](docs/cars.png)
 
 <details>
 <summary>Every Kushaq colour</summary>
@@ -121,6 +123,13 @@ It is for viewing only. Tapping it won't open MyŠkoda Plus or the map, because 
 <summary>Every Slavia colour</summary>
 
 ![Every Slavia colour, before and after the facelift](docs/colours-slavia.png)
+
+</details>
+
+<details>
+<summary>Every Kylaq colour</summary>
+
+![Every Kylaq colour](docs/colours-kylaq.png)
 
 </details>
 
@@ -151,8 +160,8 @@ These are at the top of `openWidgetVAG.js`:
 | Setting | Default | Meaning |
 |---|---|---|
 | `name` | `null` | Name on the widget. `null` uses your car's own |
-| `tankLitres` | `null` | Tank size, used for the range after a full refuel. `null` uses your car's: 50 for the Kushaq, 45 for the Slavia |
-| `litresPerPercent` | `null` | Fuel for each 1% on the gauge, used for the range and km/l. `null` uses 0.4 for the Kushaq, 0.36 for the Slavia |
+| `tankLitres` | `null` | Tank size, used for the range after a full refuel. `null` uses your car's: 50 for the Kushaq, 45 for the Slavia and Kylaq |
+| `litresPerPercent` | `null` | Fuel for each 1% on the gauge, used for the range and km/l. `null` uses 0.4 for the Kushaq, 0.36 for the Slavia and Kylaq |
 | `kmPerLitre` | `14` | Used until your trips give a real figure |
 | `useTripEconomy` | `true` | Work out km/l from your last four weeks of trips |
 | `mapsApp` | `"google"` | Or `"apple"` |
@@ -166,7 +175,7 @@ These are at the top of `openWidgetVAG.js`:
 - **Distances come from the odometer**, which counts whole kilometres. The distance sent with each trip is only used when the odometer is missing or hasn't moved.
 - **Range and km/l are estimates.** The car only sends a fuel percentage, never litres or km/l. Both are worked out from how far you drove for each 1% over the last four weeks. Trips with a refuel are left out.
 - **The gauge sticks near 100% after a refuel**, for about 150 km on the test car. Until it reaches 95%, the range counts down from a full tank by the odometer. If you stopped short of a full tank but the gauge still shows 100%, the range will be too high.
-- **`litresPerPercent` was measured on one Kushaq**, using one refuel. The Slavia's is only an estimate from its smaller tank. To check yours, fill to the top, drive until the gauge is well below 95%, then fill to the top again. Take the litres you added away from your tank size, and divide by the percentage shown just before that second refuel.
+- **`litresPerPercent` was measured on one Kushaq**, using one refuel. The figure for the Slavia and Kylaq is only an estimate from their smaller tank. To check yours, fill to the top, drive until the gauge is well below 95%, then fill to the top again. Take the litres you added away from your tank size, and divide by the percentage shown just before that second refuel.
 - **"Sign in again"** means the server refused to renew your login. Run the script and sign in again.
 
 ## Privacy
@@ -213,4 +222,4 @@ The car pictures are AI-generated, using photos of the real cars as a guide, and
 
 ## Licence
 
-[MIT](LICENSE). Škoda, Kushaq, Slavia and MyŠkoda are trademarks of their owners and are used only to say which cars this works with. The licence does not cover them.
+[MIT](LICENSE). Škoda, Kushaq, Slavia, Kylaq and MyŠkoda are trademarks of their owners and are used only to say which cars this works with. The licence does not cover them.
