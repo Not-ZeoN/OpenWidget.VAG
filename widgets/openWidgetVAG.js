@@ -2,7 +2,7 @@
 // icon-color: green; icon-glyph: car;
 
 // Widget for connected Skoda cars in India, for Scriptable (iPhone). Read-only,
-// personal use. Knows the Kushaq and the Slavia; see CARS to add another.
+// personal use. Knows the Kushaq, Slavia and Kylaq; see CARS to add another.
 //
 // Setup: paste into a new Scriptable script, run it once, sign in with your
 // MySkoda Plus mobile number, then add a small or medium Scriptable widget and
@@ -717,13 +717,15 @@ const PAINTS = [
   ["Honey Orange", /orange/],
   ["Crystal Blue", /crystal/],
   ["Lava Blue", /blue/],
+  ["Olive Gold", /olive|gold/],
   ["Shimla Green", /green/],
   ["Cappuccino Beige", /cappuccino|beige/],
   ["Deep Black", /black/],
 ];
-// shapes: what each was sold in, every paint and those also offered with a black roof.
+// shapes: what each was sold in, all in one colour and with a black roof. A car that has
+// had no facelift has only the old shape.
 // faceliftYear: the first model year taken to be a facelift when nothing else tells.
-// scale: length next to the Kushaq, so a longer car is drawn longer where there is room.
+// scale: length next to the Kushaq, so cars are drawn to the same scale where there is room.
 const CARS = {
   kushaq: {
     name: "Kushaq",
@@ -761,6 +763,19 @@ const CARS = {
       },
     },
   },
+  kylaq: {
+    name: "Kylaq",
+    pictures: "cars/kylaq",
+    tankLitres: 45,
+    litresPerPercent: 0.36, // not measured: the Kushaq's figure for a smaller tank
+    scale: 0.95,
+    shapes: {
+      old: {
+        paints: ["Brilliant Silver", "Candy White", "Carbon Steel", "Cherry Red", "Deep Black", "Lava Blue", "Olive Gold", "Tornado Red"],
+        blackRoof: ["Brilliant Silver", "Candy White", "Cappuccino Beige", "Cherry Red", "Steel Grey"],
+      },
+    },
+  },
 };
 
 let myCar = CARS.kushaq; // set by useCar for the widget being drawn
@@ -779,6 +794,7 @@ function useCar(parameter) {
 }
 
 const shapesFor = ({ name, blackRoof }) => Object.keys(myCar.shapes).filter((shape) => myCar.shapes[shape][blackRoof ? "blackRoof" : "paints"].includes(name));
+const needsBlackRoof = (name) => !shapesFor({ name }).length && shapesFor({ name, blackRoof: true }).length > 0;
 const paintLabel = (paint) => paint.name + (paint.blackRoof ? " with black roof" : "");
 function paintFile({ name, blackRoof, facelift }) {
   return `${facelift ? "2026-" : ""}${name}${blackRoof ? "-black-roof" : ""}.png`.toLowerCase().replace(/ /g, "-");
@@ -796,7 +812,9 @@ function paintFrom(description) {
   const parts = words.replace(/(black|carbon steel)( painted)? roof|(dual|two) ?tone/g, " ").split(/\bwith\b|[/+,]/);
   for (const part of parts) {
     const match = PAINTS.find(([, pattern]) => pattern.test(part));
-    if (match) return { name: match[0], blackRoof: twoTone && shapesFor({ name: match[0], blackRoof: true }).length > 0 };
+    if (!match) continue;
+    const [name] = match;
+    return { name, blackRoof: needsBlackRoof(name) || (twoTone && shapesFor({ name, blackRoof: true }).length > 0) };
   }
   return null;
 }
@@ -2107,6 +2125,7 @@ async function changeDesign() {
   await showPreview(last ? { car: last, note: null } : sampleCar(), "medium");
 }
 
+const hasFacelift = () => Object.keys(myCar.shapes).length > 1;
 const SHAPE_LABELS = { old: "Before the 2026 facelift", facelift: "2026 facelift" };
 
 // Car, colour and shape are separate choices; each can be left on automatic.
@@ -2125,12 +2144,16 @@ async function changeCar() {
 
   const look = carLook();
   const own = (isOwn) => (isOwn ? "" : " (automatic)");
-  const options = [`Car: ${myCar.name}${own(saved.car)}`, `Colour: ${paintLabel(look)}${own(saved.picked)}`, `Shape: ${SHAPE_LABELS[look.facelift ? "facelift" : "old"]}${own(saved.shape)}`];
-  if (saved.car || saved.picked || saved.shape) options.push("Reset all to automatic");
-  const setting = await choose(`Car, colour and shape\n\n${explanation}`, options);
+  const options = [
+    [`Car: ${myCar.name}${own(saved.car)}`, pickModel],
+    [`Colour: ${paintLabel(look)}${own(saved.picked)}`, () => pickColour(saved)],
+  ];
+  if (hasFacelift()) options.push([`Shape: ${SHAPE_LABELS[look.facelift ? "facelift" : "old"]}${own(saved.shape)}`, () => pickShape(look)]);
+  if (saved.car || saved.picked || saved.shape) options.push(["Reset all to automatic", () => ({ car: null, picked: null, shape: null })]);
+  const setting = await choose(`Car, colour and shape\n\n${explanation}`, options.map(([label]) => label));
   if (setting === -1) return;
 
-  const change = await [pickModel, () => pickColour(saved), () => pickShape(look), () => ({ car: null, picked: null, shape: null })][setting]();
+  const change = await options[setting][1]();
   if (!change) return;
   save(STORE.paint, { ...saved, ...change });
   useCar();
@@ -2150,19 +2173,21 @@ async function pickModel() {
 }
 
 async function pickColour(saved) {
-  const names = PAINTS.map(([name]) => name).filter((name) => shapesFor({ name }).length > 0).sort();
+  const names = PAINTS.map(([name]) => name).filter((name) => shapesFor({ name }).length > 0 || needsBlackRoof(name)).sort();
   const labels = names.map((name) => {
+    if (needsBlackRoof(name)) return `${name} (black roof only)`;
     const sold = shapesFor({ name });
-    return sold.length === 1 ? `${name} (${sold[0] === "old" ? "before facelift" : "facelift"} only)` : name;
+    return hasFacelift() && sold.length === 1 ? `${name} (${sold[0] === "old" ? "before facelift" : "facelift"} only)` : name;
   });
   const automatic = paintFrom(saved.reported);
   const index = await choose("Colour", [`Automatic (${automatic ? paintLabel(automatic) : "silver"})`, ...labels]);
   if (index === -1) return null;
   if (index === 0) return { picked: null };
 
-  const paint = { name: names[index - 1], blackRoof: false };
+  const name = names[index - 1];
+  const paint = { name, blackRoof: needsBlackRoof(name) };
   const shape = shapeOf(paint, saved);
-  if (myCar.shapes[shape].blackRoof.includes(paint.name)) {
+  if (!paint.blackRoof && myCar.shapes[shape].blackRoof.includes(paint.name)) {
     const roof = await choose("Roof", ["Same colour", "Black"]);
     if (roof === -1) return null;
     paint.blackRoof = roof === 1;

@@ -53,7 +53,7 @@
   </div>
 
   <h2>Sample widgets</h2>
-  <label>Car <select id="car"><option value="kushaq">Kushaq</option><option value="slavia">Slavia</option></select></label>
+  <label>Car <select id="car"><option value="kushaq">Kushaq</option><option value="slavia">Slavia</option><option value="kylaq">Kylaq</option></select></label>
 
   <div id="gallery"></div>
 </main>
@@ -237,6 +237,7 @@ const COLOURS = {
     ["Facelift colours, late 2026 on", "facelift", ["Arctic Silver", "Brilliant Silver", "Candy White", "Cappuccino Beige", "Carbon Steel", "Cherry Red", "Deep Black", "Lava Blue", "Shimla Green", "Steel Grey"], ["Brilliant Silver", "Candy White", "Cappuccino Beige", "Cherry Red", "Shimla Green", "Steel Grey"]],
     ["Pre-facelift colours, 2022 to 2026", "pre-facelift", ["Brilliant Silver", "Candy White", "Carbon Steel", "Carbon Steel Matte", "Cherry Red", "Crystal Blue", "Deep Black", "Lava Blue", "Shimla Green", "Steel Grey", "Tornado Red"], ["Brilliant Silver", "Candy White", "Cherry Red", "Crystal Blue", "Lava Blue", "Shimla Green", "Steel Grey", "Tornado Red"]],
   ],
+  kylaq: [["Colours", "", ["Brilliant Silver", "Candy White", "Carbon Steel", "Cherry Red", "Deep Black", "Lava Blue", "Olive Gold", "Tornado Red"], ["Brilliant Silver", "Candy White", "Cappuccino Beige", "Cherry Red", "Steel Grey"]]],
 };
 // The chosen car is kept in the address, so a reload shows it again.
 const car = COLOURS[location.hash.slice(1)] ? location.hash.slice(1) : "kushaq";
