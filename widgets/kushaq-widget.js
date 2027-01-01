@@ -679,11 +679,11 @@ function mapTrips(reply, esim, now, car) {
   const days = {};
   for (const t of trips) days[startOfDay(t.at)] = (days[startOfDay(t.at)] || 0) + t.km;
 
-  const gaugeOf = (list) => [...list].sort((a, b) => a.at - b.at).flatMap((t) => t.gauge);
+  const gauge = [...trips].sort((a, b) => a.at - b.at).flatMap((t) => t.gauge);
   // Trips are listed some time after they end, so the live reading can be newer.
   const newer = last && car.at >= last.at && car.odometerKm && last.gauge[1].odometer;
-  const live = newer ? [{ level: car.fuelPct, odometer: car.odometerKm, km: 0 }] : [];
-  const used = fuelUse([...gaugeOf(trips), ...live]);
+  if (newer) gauge.push({ level: car.fuelPct, odometer: car.odometerKm, km: 0 });
+  const used = fuelUse(gauge); // four weeks, because a single week swings too much
 
   const scored = week.filter((t) => t.score !== null && t.km > 0);
   const { parked = null, gauge: _, ...lastTrip } = last || {};
@@ -695,7 +695,7 @@ function mapTrips(reply, esim, now, car) {
     weekTrips: week.length,
     weekChange: total(before, "km") >= 5 ? total(week, "km") / total(before, "km") - 1 : null,
     weekScore: scored.length ? scored.reduce((sum, t) => sum + t.score * t.km, 0) / total(scored, "km") : null,
-    economy: economyOf(fuelUse([...gaugeOf(week), ...(week.length ? live : [])])) || economyOf(used), // four weeks when seven days is too little
+    economy: economyOf(used),
     filledAtKm: used.filledAtKm,
   };
 }
