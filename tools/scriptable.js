@@ -84,8 +84,8 @@ class Stack {
     s.centerAlignContent();
     return s;
   }
-  addImage(src) {
-    const i = { type: "image", src };
+  addImage(image) {
+    const i = { type: "image", src: image.src };
     this.node.children.push(i);
     return i;
   }
@@ -94,6 +94,12 @@ class Stack {
     this.node.children.push(t);
     return t;
   }
+}
+
+// A PNG keeps its size in its first bytes.
+function readPng(path) {
+  const file = readFileSync(path);
+  return { src: `data:image/png;base64,${file.toString("base64")}`, size: { width: file.readUInt32BE(16), height: file.readUInt32BE(20) } };
 }
 
 function describe(url) {
@@ -123,7 +129,7 @@ module.exports = async function runScript({ script, screen = 393, inWidget, fami
     joinPath: join,
     fileExists: existsSync,
     isFileDownloaded: () => true,
-    readImage: (path) => `data:image/png;base64,${readFileSync(path, "base64")}`,
+    readImage: readPng,
   };
   const globals = {
     Color,
@@ -132,7 +138,7 @@ module.exports = async function runScript({ script, screen = 393, inWidget, fami
     SFSymbol: {
       named: (name) =>
         SYMBOLS[name]
-          ? { applyFont() {}, image: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${SYMBOLS[name]}</svg>`)}` }
+          ? { applyFont() {}, image: { src: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${SYMBOLS[name]}</svg>`)}` } }
           : null,
     },
     Size: class {

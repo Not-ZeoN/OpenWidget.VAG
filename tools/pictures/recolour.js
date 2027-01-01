@@ -1,14 +1,14 @@
-// Paints the master pictures in every colour and writes the widget's car pictures.
-// Usage: node recolour.js [output folder]
+// Paints the master pictures in every colour and writes the widget's car pictures,
+// one folder per car. Usage: node recolour.js [output folder]
 const sharp = require("sharp");
 const { mkdirSync } = require("node:fs");
 const { join, resolve } = require("node:path");
 
 const SOURCE = join(__dirname, "source");
-const OUT = resolve(process.argv[2] || join(__dirname, "..", "..", "widgets", "cars", "kushaq"));
+const OUT = resolve(process.argv[2] || join(__dirname, "..", "..", "widgets", "cars"));
 
 // Body colour, how strongly highlights turn white, and how quickly shadows darken.
-// Brilliant Silver is the master picture's own colour.
+// null is the master picture's own colour; a shape can set its own silver instead.
 const PAINTS = {
   "candy-white": ["#eceeed", 0.9, 0.55],
   "brilliant-silver": null,
@@ -21,9 +21,14 @@ const PAINTS = {
   "deep-black": ["#1b1d21", 0.42, 1],
   "shimla-green": ["#4d5e48", 0.45, 1],
   "steel-grey": ["#686a6f", 0.5, 1],
+  "crystal-blue": ["#3f7cae", 0.5, 1],
+  "arctic-silver": ["#93b0b6", 0.65, 0.9],
+  "cappuccino-beige": ["#8d807a", 0.55, 0.95],
 };
 
 // ---- outlines, in pixels of the 1536 x 1024 master pictures
+
+// ---- Kushaq
 
 const at = (points) => points.map(([x, y]) => [x + 20, y + 200]);
 
@@ -35,13 +40,20 @@ const TRIM = [
   [[436, 446], [828, 431], [1078, 424], [1090, 460], [436, 460]],
   [[1297, 92], [1326, 94], [1426, 182], [1388, 185]],
 ].map(at);
-const WHEEL_ARCHES = [274, 1232];
+const KUSHAQ = {
+  size: [480, 196],
+  body: at([[0, 0], [1500, 0], [1500, 452], [0, 452]]),
+  trim: [WINDOWS, RAILS, ...TRIM],
+  mirror: MIRROR,
+  wheels: [[294, 690, 132], [1252, 690, 132]], // with their arches: centre and radius
+};
 
 const LAMP = [[1362, 420], [1375, 409], [1400, 402], [1464, 403], [1474, 411], [1474, 421], [1468, 430], [1467, 442], [1460, 464], [1440, 467], [1412, 483]];
 const REFLECTOR = [[1428, 501], [1475, 500], [1475, 521], [1442, 521]];
 
-const SHAPES = [
+const KUSHAQ_SHAPES = [
   {
+    ...KUSHAQ,
     source: "kushaq.png",
     lampSource: "kushaq-lamp.png", // has the brighter tail lamp
     prefix: "",
@@ -62,6 +74,7 @@ const SHAPES = [
     blackRoof: ["candy-white", "brilliant-silver", "tornado-red", "lava-blue"],
   },
   {
+    ...KUSHAQ,
     source: "kushaq-2026.png",
     prefix: "2026-",
     crop: [35, 215, 1465, 601],
@@ -83,6 +96,76 @@ const SHAPES = [
   },
 ];
 
+// ---- Slavia. The whole body is painted, so only the exceptions are outlined.
+
+const SLAVIA_SILVER = ["#a8abb0", 0.8, 0.9]; // the two masters are different silvers
+const SLAVIA_MIRROR = [[497, 378], [520, 361], [545, 353], [558, 357], [569, 373], [569, 384], [522, 392], [504, 395]];
+const SLAVIA_2026_MIRROR = [[471, 380], [490, 365], [518, 358], [532, 367], [537, 376], [537, 387], [495, 391], [490, 398], [480, 396]];
+
+const SLAVIA_SHAPES = [
+  {
+    source: "slavia.png",
+    prefix: "",
+    crop: [21, 240, 1496, 518],
+    size: [480, 166],
+    silver: SLAVIA_SILVER,
+    mirror: SLAVIA_MIRROR,
+    // Only the roof panel is black, a thin strip from the side, and the mirrors.
+    roof: [[[630, 274], [640, 264], [700, 249], [800, 238], [950, 238], [1060, 246], [1150, 272], [1150, 283], [1060, 259], [950, 250], [850, 248], [760, 251], [700, 260], [650, 275]], SLAVIA_MIRROR],
+    wheels: [[292, 644, 120], [1213, 646, 120]],
+    trim: [
+      [[437, 407], [475, 380], [495, 370], [535, 348], [600, 312], [650, 287], [700, 272], [750, 265], [800, 262], [900, 262], [950, 264], [1000, 268], [1050, 276], [1090, 284], [1125, 295], [1170, 310], [1210, 326], [1237, 344], [1246, 355], [1242, 363], [1220, 371], [1170, 381], [1000, 389], [800, 398], [600, 409], [500, 416], [465, 416], [445, 413]], // windows and chrome
+      [[380, 393], [500, 330], [570, 293], [630, 266], [653, 273], [600, 297], [500, 346], [424, 384], [400, 393]], // windscreen
+      [[1146, 274], [1220, 300], [1300, 328], [1372, 356], [1362, 359], [1290, 332], [1220, 306], [1149, 281]], // rear screen
+      [[362, 392], [372, 383], [395, 382], [402, 391], [385, 395]], // wiper
+      [[1052, 258], [1075, 238], [1105, 239], [1099, 263]], // aerial
+      [[734, 448], [800, 444], [815, 441], [813, 451], [800, 456], [755, 460], [738, 458]], // door handles
+      [[1071, 432], [1140, 427], [1151, 427], [1148, 434], [1135, 438], [1080, 441], [1072, 438]],
+      [[378, 455], [451, 446], [448, 466], [415, 468]], // wing badge
+    ],
+    unpainted: [
+      [[53, 480], [100, 469], [150, 458], [166, 459], [175, 466], [173, 473], [141, 508], [108, 519], [90, 519], [48, 514], [51, 500]], // headlamp
+      [[28, 484], [45, 474], [54, 474], [54, 482], [51, 505], [49, 514], [33, 548], [28, 530]], // grille
+      [[37, 559], [103, 549], [117, 626], [112, 631], [100, 633], [36, 639], [30, 594], [40, 593], [60, 619], [99, 619], [96, 600], [68, 596], [52, 580]], // front intakes
+      [[1377, 428], [1380, 422], [1388, 420], [1484, 417], [1492, 420], [1492, 436], [1484, 438], [1486, 471], [1423, 475]], // tail lamp
+      [[1477, 588], [1488, 579], [1513, 575], [1513, 579], [1506, 599], [1487, 602]], // reflector
+    ],
+    paints: ["candy-white", "brilliant-silver", "carbon-steel", "carbon-steel-matte", "tornado-red", "cherry-red", "crystal-blue", "lava-blue", "shimla-green", "steel-grey", "deep-black"],
+    blackRoof: ["candy-white", "brilliant-silver", "tornado-red", "cherry-red", "crystal-blue", "lava-blue", "shimla-green", "steel-grey"],
+  },
+  {
+    source: "slavia-2026.png",
+    prefix: "2026-",
+    crop: [26, 245, 1488, 503],
+    size: [480, 162],
+    silver: SLAVIA_SILVER,
+    mirror: SLAVIA_2026_MIRROR,
+    roof: [[[618, 282], [630, 270], [700, 252], [800, 243], [920, 243], [1040, 252], [1122, 273], [1122, 285], [1040, 265], [920, 256], [800, 256], [700, 266], [640, 283]], SLAVIA_2026_MIRROR],
+    wheels: [[274, 637, 117], [1192, 635, 117]],
+    trim: [
+      [[417, 409], [430, 397], [465, 378], [500, 356], [550, 331], [600, 309], [650, 289], [700, 277], [750, 270], [800, 266], [900, 266], [950, 270], [1000, 275], [1050, 285], [1100, 297], [1150, 314], [1190, 334], [1213, 350], [1216, 356], [1211, 363], [1190, 371], [1140, 380], [1000, 388], [800, 398], [600, 410], [500, 416], [440, 419], [422, 415]],
+      [[380, 395], [500, 325], [560, 296], [620, 276], [630, 280], [560, 306], [500, 338], [412, 386], [395, 394]],
+      [[1118, 274], [1200, 302], [1280, 332], [1346, 356], [1336, 359], [1270, 337], [1190, 306], [1120, 281]],
+      [[345, 396], [362, 390], [393, 390], [393, 396], [375, 398]],
+      [[1035, 259], [1068, 246], [1086, 243], [1080, 267], [1058, 263]],
+      [[708, 447], [745, 443], [786, 440], [783, 450], [760, 453], [728, 456], [711, 455]],
+      [[1047, 429], [1070, 427], [1127, 423], [1124, 432], [1100, 434], [1070, 437], [1051, 436]],
+      [[358, 455], [428, 449], [425, 465], [400, 469], [385, 467]],
+    ],
+    unpainted: [
+      [[52, 480], [100, 467], [145, 460], [155, 461], [160, 467], [156, 475], [127, 508], [98, 519], [50, 515], [47, 508]],
+      [[36, 495], [52, 479], [54, 482], [49, 512], [56, 516], [39, 536], [36, 525]],
+      [[28, 578], [84, 572], [94, 626], [89, 635], [84, 632], [56, 594], [40, 594], [42, 631], [28, 631]], // front slot and intake
+      [[1353, 425], [1357, 418], [1370, 416], [1475, 416], [1483, 420], [1489, 437], [1485, 440], [1478, 463], [1475, 467], [1404, 472]],
+      [[1465, 583], [1474, 574], [1512, 566], [1512, 571], [1503, 591], [1475, 597]],
+    ],
+    paints: ["arctic-silver", "brilliant-silver", "candy-white", "cappuccino-beige", "carbon-steel", "cherry-red", "deep-black", "lava-blue", "shimla-green", "steel-grey"],
+    blackRoof: ["brilliant-silver", "candy-white", "cappuccino-beige", "cherry-red", "shimla-green", "steel-grey"],
+  },
+];
+
+const CARS = { kushaq: KUSHAQ_SHAPES, slavia: SLAVIA_SHAPES };
+
 // ---- colour arithmetic
 
 const CHANNELS = [0, 1, 2];
@@ -96,11 +179,11 @@ const fromHex = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) 
 
 const polygon = (points) => `<polygon points="${points.map((p) => p.join(",")).join(" ")}"/>`;
 const fill = (colour, shapes) => `<g fill="${colour}">${shapes}</g>`;
-const arch = (x) => `<circle cx="${x + 20}" cy="690" r="132"/>`;
+const circle = ([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
 
 const readPixels = (name) => sharp(join(SOURCE, name)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 
-async function paintShape(shape) {
+async function paintShape(shape, folder) {
   const { data, info: { width, height } } = await readPixels(shape.source);
   const colourAt = (i) => CHANNELS.map((c) => data[i * 4 + c] / 255);
 
@@ -113,12 +196,12 @@ async function paintShape(shape) {
   const blend = (i, amount, colour) => CHANNELS.forEach((c) => (data[i * 4 + c] = Math.round(data[i * 4 + c] * (1 - amount) + colour[c] * amount)));
 
   const body = await mask(
-    fill("#fff", [at([[0, 0], [1500, 0], [1500, 452], [0, 452]]), ...(shape.alsoPainted || [])].map(polygon).join("")) +
-      fill("#000", [WINDOWS, RAILS, ...TRIM, ...shape.unpainted].map(polygon).join("") + WHEEL_ARCHES.map(arch).join("")) +
-      fill("#fff", polygon(MIRROR))
+    fill("#fff", [shape.body || [[0, 0], [width, 0], [width, height], [0, height]], ...(shape.alsoPainted || [])].map(polygon).join("")) +
+      fill("#000", [...shape.trim, ...shape.unpainted].map(polygon).join("") + shape.wheels.map(circle).join("")) +
+      fill("#fff", polygon(shape.mirror))
   );
   const roof = await mask(fill("#fff", shape.roof.map(polygon).join("")));
-  const mirror = await mask(fill("#fff", polygon(MIRROR)));
+  const mirror = await mask(fill("#fff", polygon(shape.mirror)));
   const hidden = shape.hidden ? await mask(fill("#fff", polygon(shape.hidden))) : () => 0;
 
   if (shape.hidden)
@@ -182,16 +265,17 @@ async function paintShape(shape) {
   const save = (pixels, name) =>
     sharp(pixels, { raw: { width, height, channels: 4 } })
       .extract({ left, top, width: cropWidth, height: cropHeight })
-      .resize(480, 196, { kernel: "lanczos3", fit: "fill" })
+      .resize(...shape.size, { kernel: "lanczos3", fit: "fill" })
       .png({ compressionLevel: 9 })
-      .toFile(join(OUT, `${shape.prefix}${name}.png`));
+      .toFile(join(folder, `${shape.prefix}${name}.png`));
 
   const paint = async (name, blackRoof) => {
+    const recipe = PAINTS[name] || shape.silver;
     const out = Buffer.from(data);
     for (let i = 0; i < width * height; i++) {
       const amount = blackRoof && shape.silverMirror ? painted[i] * (1 - mirror(i)) : painted[i];
       if (amount <= 0) continue;
-      let colour = PAINTS[name] ? shade(PAINTS[name], light[i]) : colourAt(i);
+      let colour = recipe ? shade(recipe, light[i]) : colourAt(i);
       if (blackRoof && roof(i) > 0) {
         const black = shade(PAINTS["deep-black"], light[i]);
         colour = colour.map((v, c) => v + (black[c] - v) * roof(i));
@@ -214,8 +298,11 @@ async function paintShape(shape) {
 }
 
 (async () => {
-  mkdirSync(OUT, { recursive: true });
   let count = 0;
-  for (const shape of SHAPES) count += await paintShape(shape);
+  for (const [car, shapes] of Object.entries(CARS)) {
+    const folder = join(OUT, car);
+    mkdirSync(folder, { recursive: true });
+    for (const shape of shapes) count += await paintShape(shape, folder);
+  }
   console.log(`${count} pictures in ${OUT}`);
 })();
