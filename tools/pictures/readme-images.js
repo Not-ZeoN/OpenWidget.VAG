@@ -5,6 +5,7 @@ const { chromium } = require("playwright-core");
 const { spawn } = require("node:child_process");
 const { mkdirSync, readdirSync, readFileSync } = require("node:fs");
 const { join, resolve } = require("node:path");
+const phones = require("./phones.js");
 
 const ROOT = join(__dirname, "..", "..");
 const CARS = join(ROOT, "widgets", "cars");
@@ -31,7 +32,6 @@ const ALL_DESIGNS = ["modern", "modern2", "showroom", "bento", "week", "activity
 const title = (name) => name.replace(/^./, (c) => c.toUpperCase()).replace(/(\d)$/, " $1");
 
 const SHOTS = {
-  "hero.png": [3, ["dark", "light"].flatMap((theme) => ["kushaq lava blue", "slavia cherry red", "kylaq olive gold"].map((car) => ({ style: `modern2 ${theme} ${car}` })))],
   "cars.png": [2, [
     { caption: "Kushaq", style: "modern2 dark lava blue" },
     { caption: "Slavia", style: "slavia modern2 dark crystal blue" },
@@ -114,11 +114,12 @@ async function main() {
     const page = await browser.newPage({ viewport: { width: 1600, height: 1400 }, deviceScaleFactor: 1.5 });
     const shoot = async (name, selector, draw, input) => {
       await page.goto(`http://127.0.0.1:${PORT}/`);
-      await page.addStyleTag({ content: STYLE });
+      await page.addStyleTag({ content: STYLE + phones.PHONE_STYLE });
       await page.evaluate(draw, input);
       await page.locator(selector).screenshot({ path: join(OUT, name) });
       console.log(name);
     };
+    await shoot("hero.png", "#phones", phones.drawPhones, phones.input);
     for (const [name, [columns, items]] of Object.entries(SHOTS)) await shoot(name, "#shot", drawShot, { columns, items });
     await shoot("colours-kylaq.png", "#colours", drawColours, [["Kylaq", carPictures("kylaq", false)]]);
     for (const [name, car] of [["colours.png", "kushaq"], ["colours-slavia.png", "slavia"]])
