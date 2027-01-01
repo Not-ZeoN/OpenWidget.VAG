@@ -4,7 +4,7 @@
 
 iPhone and CarPlay widgets for connected Škoda cars in India: fuel, range, trips and where you parked, without opening the app.
 
-![The Modern 2 widget in dark and light](docs/hero.png)
+![Kushaq, Slavia and Kylaq on the Modern 2 widget, in dark and light](docs/hero.png)
 
 It is one script for [Scriptable](https://apps.apple.com/app/scriptable/id1405459188), a free iPhone app. You don't need a Mac, a developer account or a server.
 

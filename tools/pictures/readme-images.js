@@ -31,7 +31,7 @@ const ALL_DESIGNS = ["modern", "modern2", "showroom", "bento", "week", "activity
 const title = (name) => name.replace(/^./, (c) => c.toUpperCase()).replace(/(\d)$/, " $1");
 
 const SHOTS = {
-  "hero.png": [2, [{ style: "modern2 dark" }, { style: "modern2 light" }]],
+  "hero.png": [3, ["dark", "light"].flatMap((theme) => ["kushaq lava blue", "slavia cherry red", "kylaq olive gold"].map((car) => ({ style: `modern2 ${theme} ${car}` })))],
   "cars.png": [2, [
     { caption: "Kushaq", style: "modern2 dark lava blue" },
     { caption: "Slavia", style: "slavia modern2 dark crystal blue" },
