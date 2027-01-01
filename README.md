@@ -171,9 +171,11 @@ The preview runs the real script in Node and draws it in a browser. It is only r
 
 1. Add its pictures to `widgets/cars/<name>/`: side view facing left, transparent background, 480 × 196 pixels.
 2. Name them after the paint, such as `lava-blue.png` or `lava-blue-black-roof.png`, plus `clear.png` for the clear theme. Facelift pictures start with the year, such as `2026-lava-blue.png`.
-3. In the script, update `name`, `pictures` and `tankLitres` in `SETTINGS`, then the colour lists in `PAINTS` and `SHAPES`, and `FACELIFT_YEAR`.
+3. In the script, update `name`, `pictures`, `tankLitres` and `litresPerPercent` in `SETTINGS`, then the colour lists in `PAINTS` and `SHAPES`, and `FACELIFT_YEAR`.
 
 Use pictures you have the right to share. Press and dealer photos usually don't qualify.
+
+The Kushaq pictures and the images on this page are made by the scripts in `tools/pictures`. [AGENTS.md](AGENTS.md) explains how to run them, along with the project's rules and what we've learned about the car service.
 
 ## Credits
 

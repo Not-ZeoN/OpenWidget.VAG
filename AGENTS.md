@@ -1,0 +1,94 @@
+# Guide for AI assistants and contributors
+
+Read [README.md](README.md) first for what the widget does, its settings and its limits. This file covers what the code and README don't say.
+
+## Rules
+
+- **Never push to `main`.** Work on a branch and open a pull request. The owner merges it, with **Squash and merge**. Once it is merged, start a new branch from the updated `main`.
+- **Never commit or print personal data**: phone numbers, SMS codes, VINs, number plates, tokens, locations, or a real car's trips and odometer readings. Tests and pictures use made-up data.
+- **Keep it read-only.** No locking, AC or engine start.
+- **Never retry a sign-in or SMS request automatically.** The service limits them, and a refused request can mean waiting a long time.
+- Keep the widget to one script with no dependencies and no server. Scriptable cannot load npm packages.
+- Change the README when behaviour, settings or limits change.
+- Use car pictures you have the right to share, not press or dealer photos.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `widgets/kushaq-widget.js` | The whole widget. `SETTINGS` is at the top; sections are marked with `// -----` lines |
+| `widgets/cars/<car>/` | Car pictures, made by `tools/pictures/recolour.js` |
+| `tests/kushaq-widget.test.js` | Tests that run the real script against a fake service |
+| `tools/preview.js`, `preview.html` | PC preview |
+| `tools/scriptable.js` | Stand-ins for the Scriptable APIs, used by the tests and the preview |
+| `tools/pictures/` | Picture tools. The only folder that needs `npm install` |
+
+If the script starts using another Scriptable API, add it to `tools/scriptable.js` too.
+
+## Checking a change
+
+```sh
+node --test tests/kushaq-widget.test.js
+node tools/preview.js
+```
+
+The preview reloads the script on every run, so edits don't lose the sign-in. It only approximates an iPhone: fonts, spacing and home-screen icon sizes differ. Ask the owner to try layout changes on the phone before merging.
+
+## The car service
+
+It is private and undocumented. What is known comes from the projects credited in the README and from one real car.
+
+- There are three ways in, stored as the session's `route`: `dongle` (Škoda account), `dongle-code` (the car service's own SMS code) and `esim` (factory eSIM, **never tested on a real car**).
+- Dongle trips use seconds for dates and metres for distance. eSIM trips use milliseconds and kilometres.
+- A trip query must cover less than 30 days, so the script asks for 29. Older trips are available through earlier date ranges.
+- A trip seems to be listed about 30 minutes after it ends. The live reading can be newer.
+- `-9999` means "no reading".
+- The paint colour comes only from the Škoda account. The model year comes from both services.
+- Several widgets can renew the same login at once. The second one must wait and reuse the first one's result, or the owner is signed out. There is a test for this.
+
+## Range and km/l
+
+The car sends only a fuel percentage: no litres, km/l or range. These choices came from about three months of real trips, and the simpler versions all gave wrong answers:
+
+| Choice | Why |
+|---|---|
+| Ignore readings above 95% | The gauge sticks near 100% for about 150 km after a refuel. Counting those kilometres made the range go *up* while driving |
+| Compare levels across trips, not only within them | The gauge often drops while the car is parked |
+| 0.4 litres per 1%, not 50 ÷ 100 | One measured refuel. The tank holds more fuel above the gauge's 100% |
+| Four weeks, not one | The gauge moves in 2-3% steps. One old trip leaving a seven-day window moved the range by over 100 km |
+| Odometer, not the trip's own distance | The two disagree by several kilometres on some trips |
+| After a refuel, count from the start of that trip | Where the refuel happened is unknown, and this keeps the range on the low side |
+
+Readings below about 35% have not been checked. More measured refuels would improve `litresPerPercent`.
+
+## iPhone and Scriptable quirks
+
+- Large home-screen icons make widgets bigger than the usual sizes, and a script can't detect it. Anything that must reach the edges has to stretch; don't use fixed widths.
+- A flexible spacer keeps about 8 points, even when it looks as if it should shrink to nothing.
+- Small widgets have a single tap area. Only medium and large ones can have separate buttons.
+- Tapping always opens Scriptable first. The official app has no link, so it is opened through an Apple Shortcut.
+- iOS decides when widgets refresh, whatever `refreshMinutes` says.
+- CarPlay shows the small widget, for viewing only.
+- In the `clear` theme iOS turns everything white, so meaning can't depend on colour.
+
+## Not confirmed on a real iPhone or car
+
+- Lock Screen widgets, and tapping the Find car, Directions, Fuel and Refresh buttons
+- eSIM cars
+- How Škoda's account describes two-tone (black roof) paint
+- Any car other than one pre-facelift Kushaq
+
+Remove items from this list once someone confirms them.
+
+## Pictures
+
+```sh
+cd tools/pictures
+npm install
+node recolour.js        # paints source/*.png in every colour, into widgets/cars/kushaq
+node readme-images.js   # redraws docs/*.png from the preview's sample data
+```
+
+- The master pictures in `source/` are AI-generated. `recolour.js` finds the paint using hand-drawn outlines, so a new master picture needs new outlines.
+- `recolour.js` gives identical pictures every time. If a picture changes unexpectedly, something is wrong.
+- `readme-images.js` shows the current time, so its pictures always differ. Only commit them when the design or sample data has changed.
