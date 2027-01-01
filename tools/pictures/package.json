@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "description": "Maintainer tools for the car pictures and README images. Not needed for the widget, tests or preview.",
+  "scripts": {
+    "recolour": "node recolour.js",
+    "readme-images": "node readme-images.js"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6"
+  }
+}
