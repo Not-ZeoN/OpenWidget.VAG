@@ -22,6 +22,8 @@ Read [README.md](README.md) first for what the widget does, its settings and its
 | `tools/preview.js`, `preview.html` | PC preview |
 | `tools/scriptable.js` | Stand-ins for the Scriptable APIs, used by the tests and the preview |
 | `tools/pictures/` | Picture tools. The only folder that needs `npm install` |
+| `CHANGELOG.md` | What changed in each version. Becomes the release notes |
+| `.github/workflows/release.yml` | Runs the tests on pull requests, and publishes releases |
 
 If the script starts using another Scriptable API, add it to `tools/scriptable.js` too.
 
@@ -35,6 +37,24 @@ node tools/preview.js
 ```
 
 The preview reloads the script on every run, so edits don't lose the sign-in. It only approximates an iPhone: fonts, spacing and home-screen icon sizes differ. Ask the owner to try layout changes on the phone before merging.
+
+## Releasing
+
+Versions are `vMajor.Minor`, compared as numbers, so v1.10 is newer than v1.9.
+
+| Change | Version |
+|---|---|
+| New feature, design or car | Next major: v1.3 → v2.0 |
+| Bug fix, or a corrected picture or colour | Next minor: v1.0 → v1.1 |
+| README, tests or tools only | No release |
+
+To release, change `VERSION` in the script and add a matching `## vX.Y` section at the top of `CHANGELOG.md`, in the same pull request. Write it for people who use the widget. A test checks that the two agree.
+
+Merging that pull request publishes the release, so the change must be ready for everyone. To collect several changes into one release, leave `VERSION` alone until the last one. Don't add changelog sections for versions that aren't being released yet.
+
+- Don't create tags or releases by hand. The workflow skips a version whose tag exists.
+- Never rename the release files, `OpenWidget.VAG.zip` and `openWidgetVAG.js`. The README links to the ZIP by name.
+- A published version is never changed. Fix it with a new minor version.
 
 ## The car service
 

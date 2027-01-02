@@ -37,6 +37,8 @@
 //   github.com/biswatma/openvw
 //   github.com/karstenTezuka/skoda-pitstop
 
+const VERSION = "1.0"; // changing this publishes a release, see AGENTS.md
+
 const SETTINGS = {
   name: null, // shown on the widget; null uses your car's own name
   design: "classic",
@@ -2211,7 +2213,7 @@ async function runInApp() {
   const actions = session
     ? ["Medium preview", "Small preview", "Large preview", "Change design", "Car, colour and shape", "Sign in again", "Sign out and erase"]
     : ["Sign in", "See sample widget", "Change design", "Car, colour and shape"];
-  const picked = actions[await choose(`${carName()} widget`, actions)];
+  const picked = actions[await choose(`${carName()} widget v${VERSION}`, actions)];
 
   if (!picked) return;
   if (picked === "Change design") return changeDesign();

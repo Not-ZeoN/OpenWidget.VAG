@@ -30,8 +30,8 @@ The widget is **read-only**. It cannot lock the car or start the engine or AC.
 ## Install
 
 1. Install [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) and open it once.
-2. On this page, choose **Code > Download ZIP**, then unzip it. On an iPhone, tap the ZIP in the Files app.
-3. From the `widgets` folder, copy `openWidgetVAG.js` and the whole `cars` folder into **iCloud Drive > Scriptable**:
+2. Download [OpenWidget.VAG.zip](https://github.com/Not-ZeoN/OpenWidget.VAG/releases/latest/download/OpenWidget.VAG.zip), the latest version, then unzip it. On an iPhone, tap the ZIP in the Files app.
+3. Copy `openWidgetVAG.js` and the whole `cars` folder into **iCloud Drive > Scriptable**:
 
    ```text
    Scriptable/
@@ -50,9 +50,20 @@ The widget is **read-only**. It cannot lock the car or start the engine or AC.
 5. Run it again and tap **Change design** to pick a look.
 6. Add a Scriptable widget to your Home Screen. Touch and hold it, tap **Edit Widget**, and choose **openWidgetVAG** as the script.
 
-**Updating from `kushaq-widget.js`?** Copy the new script and the `cars` folder, then choose **openWidgetVAG** under **Edit Widget** on each widget. You stay signed in. Delete the old script afterwards, and copy over anything you changed in its settings.
-
 **No SMS?** Some accounts only get a code from one of the two sign-in services. Tap **Use car service** when entering your number. Don't keep retrying, because sign-ins are rate-limited.
+
+### Update
+
+Your version is at the top of the menu when you run the script. If it shows none, you have a copy from before v1.0. The [releases page](https://github.com/Not-ZeoN/OpenWidget.VAG/releases) lists every version and what changed.
+
+1. If you changed anything under `SETTINGS` at the top of the script, note it down. Updating replaces it.
+2. Download the [latest version](https://github.com/Not-ZeoN/OpenWidget.VAG/releases/latest/download/OpenWidget.VAG.zip) and unzip it.
+3. Copy `openWidgetVAG.js` and the `cars` folder into **iCloud Drive > Scriptable**, replacing the old ones. If you added pictures of your own to `cars`, keep a copy first, because the whole folder is replaced.
+4. Put your settings back.
+
+You stay signed in, and your design, colour and widgets stay as they were.
+
+**Updating from `kushaq-widget.js`?** Do the same, then choose **openWidgetVAG** under **Edit Widget** on each widget and delete the old script.
 
 ### Open MyŠkoda Plus when you tap the widget
 
@@ -155,7 +166,7 @@ Each widget has a **Parameter** box under **Edit Widget**. Words there override 
 
 ## Settings
 
-These are at the top of `openWidgetVAG.js`:
+These are at the top of `openWidgetVAG.js`. [Updating](#update) replaces them, so keep a note of your changes:
 
 | Setting | Default | Meaning |
 |---|---|---|

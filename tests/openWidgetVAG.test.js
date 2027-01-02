@@ -770,6 +770,17 @@ test("warns about the engine light on the small widget", async () => {
   assert.match(r.text, /Engine/);
 });
 
+test("the version can be released, and shows in the menu", async () => {
+  const [, version] = /^const VERSION = "(\d+\.\d+)";/m.exec(SOURCE) || [];
+  assert.ok(version, "VERSION must look like 1.0");
+  const changelog = readFileSync(join(__dirname, "..", "CHANGELOG.md"), "utf8");
+  const [heading, ...notes] = changelog.split(/^## /m)[1].trim().split(/\r?\n/);
+  assert.equal(heading, `v${version}`, "the newest changelog entry must be for VERSION");
+  assert.ok(notes.join("").trim(), "the changelog entry is empty");
+  const r = await run({ inWidget: false, answers: [-1] });
+  assert.ok(r.alerts[0].includes(`v${version}`));
+});
+
 test("error messages never include the phone number", async () => {
   const server = fakeServer({
     registerUser: () => ({ body: { isSuccessful: false, message: `Number ${MOBILE} is blocked` } }),
