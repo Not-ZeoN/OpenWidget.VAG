@@ -89,7 +89,8 @@ To open the parked location instead, add `maps` to the widget's Parameter.
 | `activity` | Rings for fuel, driver score and km/l |
 | `trip` | Your last trip as a boarding pass |
 | `month` | A four-week heat map |
-| `ring`, `classic`, `minimal` | Simpler layouts |
+| `classic` | Dials for fuel and the odometer. The odometer dial goes round once every 10,000 km |
+| `ring`, `minimal` | Simpler layouts |
 
 Small, medium and large widgets are supported:
 

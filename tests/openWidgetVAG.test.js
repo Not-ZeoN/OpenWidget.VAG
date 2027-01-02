@@ -222,7 +222,7 @@ test("DES matches OpenSSL", () => {
 
 test("demo widget needs no account or network", async () => {
   const r = await run({ parameter: "demo" });
-  assert.match(r.text, /62%.*~350 km left \(est\.\).*28,416 km.*12\.6 V/);
+  assert.match(r.text, /62%.*28,416 km.*Range \(est\.\) \| ~350 km.*12\.6 V/);
   assert.equal(r.calls.length, 0);
 });
 
@@ -361,6 +361,12 @@ test("every design and theme shows the fuel level in both sizes", async () => {
           if (family === "medium" && !design.startsWith("modern")) assert.equal(r.text.match(/as of/g).length, 1, `${design} ${theme} ${family} ${picture}`);
           if (family === "medium" && ["classic", "showroom", "ring", "minimal"].includes(design)) assert.match(r.text, /28,416 km.*12\.6 V/, `${design} ${theme} ${picture}`);
         }
+});
+
+test("classic shows fuel and odometer dials, even when a reading is missing", async () => {
+  const shown = async (over) => (await run({ server: fakeServer({ "/api/v1/car/car-1": () => ({ body: readings(over) }) }), keychain: signedIn(), parameter: "classic", family: "small" })).text;
+  assert.match(await shown({}), /\(ring 50\) \| \[fuelpump\.fill\] \| 50% \| \(ring 84\.16\) \| \[speedometer\] \| 1,28,416 km/);
+  assert.match(await shown({ Odometer: { value: -9999 } }), /\(ring 0\) \| \[speedometer\] \| —/);
 });
 
 test("the clear theme uses the see-through picture", async () => {
@@ -759,7 +765,7 @@ test("missing readings show as unknown, not as zero", async () => {
     "/api/v1/car/car-1": () => ({ body: readings({ FuelLevel: { value: -9999 }, ControlModuleVoltage: undefined }) }),
     "/events": () => ({ status: 500, body: {} }),
   });
-  const r = await run({ server, keychain: signedIn() });
+  const r = await run({ server, keychain: signedIn(), picture: true });
   assert.match(r.text, /— \| Range unknown/);
   assert.doesNotMatch(r.text, /0%|0\.0 V/);
 });

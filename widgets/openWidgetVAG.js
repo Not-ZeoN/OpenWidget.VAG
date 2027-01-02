@@ -37,7 +37,7 @@
 //   github.com/biswatma/openvw
 //   github.com/karstenTezuka/skoda-pitstop
 
-const VERSION = "1.0"; // changing this publishes a release, see AGENTS.md
+const VERSION = "1.1"; // changing this publishes a release, see AGENTS.md
 
 const SETTINGS = {
   name: null, // shown on the widget; null uses your car's own name
@@ -1055,6 +1055,8 @@ function describe(car) {
     range: car.fuelPct === null ? "—" : `~${rangeKm(car)} km`,
     rangeText: car.fuelPct === null ? "Range unknown" : `~${rangeKm(car)} km left (est.)`,
     odometer: car.odometerKm === null ? "—" : kilometres(car.odometerKm),
+    // An odometer has no full mark, so its dial goes round once every 10,000 km.
+    odometerShare: car.odometerKm === null ? null : (car.odometerKm % 10000) / 100,
     battery: car.batteryV === null ? "—" : `${lowBattery ? "⚠︎ " : ""}${car.batteryV.toFixed(1)} V`,
     batteryColor: lowBattery ? look.warn : look.main,
     parked: parked ? clock(parked.at) : "—",
@@ -1072,15 +1074,14 @@ function addRow(parent, label, value, color = look.main) {
   put(row, value, 13, color, "semibold");
 }
 
-function addMetric(column, label, value, { color = look.main, alignRight, size = 14 } = {}) {
-  const line = (string, points, tint, weight) => {
+function addMetric(column, label, value, color = look.main) {
+  const line = (...text) => {
     const row = column.addStack();
-    if (alignRight) row.addSpacer();
-    put(row, string, points, tint, weight);
-    if (!alignRight) row.addSpacer();
+    put(row, ...text);
+    row.addSpacer();
   };
-  line(label, 10, look.dim, "regular");
-  line(value, size, color, "bold");
+  line(label, 10, look.dim);
+  line(value, 14, color, "bold");
 }
 
 function addMetricRow(parent, metrics, size) {
@@ -1100,7 +1101,7 @@ function addGridRow(parent, metrics) {
   for (const [label, value, color] of metrics) {
     const column = row.addStack();
     column.layoutVertically();
-    addMetric(column, label, value, { color });
+    addMetric(column, label, value, color);
   }
 }
 
@@ -1157,46 +1158,72 @@ function addRing(parent, f, diameter) {
   put(ring, f.fuel, Math.round(diameter / 4), f.fuelColor, "bold");
 }
 
+// A column with a small ring around a symbol, and the value centred below it.
+// Without a width the column takes the space that is left. `detail` is an optional
+// smaller line: [text, color].
+function addDial(parent, { icon, label, share, ring, value, color = look.main, detail }, { width, diameter, size }) {
+  const column = parent.addStack();
+  column.layoutVertically();
+  if (width) column.size = new Size(width, 0);
+  const gap = width ? (width - diameter) / 2 : null;
+  const centred = (...text) => {
+    const line = column.addStack();
+    line.addSpacer();
+    put(line, ...text);
+    line.addSpacer();
+  };
+  const symbol = SFSymbol.named(icon);
+  if (symbol && typeof column.addProgress === "function") {
+    const line = column.addStack();
+    line.addSpacer(gap);
+    const dial = line.addProgress(known(share) ? Math.min(100, share) : 0, { style: "circular", progressColor: ring, trackColor: look.track, thickness: 5 });
+    dial.size = new Size(diameter, diameter);
+    line.addSpacer(gap);
+    const points = Math.round(diameter * 0.4);
+    symbol.applyFont(Font.systemFont(points));
+    const image = dial.addImage(symbol.image);
+    image.imageSize = new Size(points, points);
+    image.tintColor = color;
+    column.addSpacer(2);
+  } else centred(label, 10, look.dim); // older Scriptable: no ring
+  centred(value, size, color, "bold");
+  if (detail) centred(detail[0], 10, detail[1]);
+}
+
 // Each design draws the space between the heading and the footer.
 const DESIGNS = {
-  // Metrics either side of the car.
+  // Fuel and odometer dials, either side of the car.
   classic(w, f, { small, picture, width }) {
-    if (small) {
-      put(w, f.fuel, 40, f.fuelColor, "bold");
-      put(w, f.rangeText, 12, look.dim);
-      return;
-    }
+    const fuel = { icon: "fuelpump.fill", label: "Fuel", share: f.fuelPct, ring: f.barColor, value: f.fuel, color: f.fuelColor };
+    const odometer = { icon: "speedometer", label: "Odometer", share: f.odometerShare, ring: look.second, value: f.odometer };
+    const diameter = bodyHeight() > 100 ? 44 : 40;
     const body = w.addStack();
     body.centerAlignContent();
-    const column = () => {
-      const c = body.addStack();
-      c.layoutVertically();
-      return c;
-    };
+    if (small) {
+      addDial(body, fuel, { width: 48, diameter, size: 12 });
+      addDial(body, odometer, { diameter, size: 12 });
+      w.addSpacer(3);
+      put(w, f.rangeText, 11, look.dim);
+      return;
+    }
     if (!picture) {
-      const left = column();
-      put(left, f.fuel, 40, f.fuelColor, "bold");
-      put(left, f.rangeText, 12, look.dim);
-      body.addSpacer(20);
-      const right = column();
+      addDial(body, fuel, { width: 60, diameter, size: 13 });
+      addDial(body, odometer, { width: 84, diameter, size: 13 });
+      body.addSpacer(12);
+      const right = body.addStack();
+      right.layoutVertically();
       right.spacing = 6;
-      addRow(right, "Odometer", f.odometer);
+      addRow(right, "Range (est.)", f.range);
       addRow(right, "Battery", f.battery, f.batteryColor);
       addRow(right, "Parked", f.parked);
       return;
     }
-    const side = (alignRight, top, bottom) => {
-      const c = column();
-      c.size = new Size(84, 0);
-      addMetric(c, top[0], top[1], { color: top[2], alignRight });
-      c.addSpacer(6);
-      addMetric(c, bottom[0], bottom[1], { color: bottom[2], alignRight });
-    };
-    side(false, ["Fuel", f.fuel, f.fuelColor], ["Range (est.)", f.range]);
+    const column = { width: 84, diameter, size: 13 };
+    addDial(body, { ...fuel, detail: [f.rangeText.replace(" (est.)", ""), look.dim] }, column);
     body.addSpacer();
-    addPicture(body, picture, width - 2 * 84 - 16);
+    addPicture(body, picture, width - 2 * column.width - 16);
     body.addSpacer();
-    side(true, ["Odometer", f.odometer], ["Battery", f.battery, f.batteryColor]);
+    addDial(body, { ...odometer, detail: [`Battery ${f.battery}`, f.batteryColor === look.main ? look.dim : f.batteryColor] }, column);
   },
 
   // Large car with a fuel bar.

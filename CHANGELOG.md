@@ -2,6 +2,11 @@
 
 Versions are `vMajor.Minor`. Major is a new feature, minor is a fix.
 
+## v1.1
+
+- The Classic design shows fuel and the odometer as small dials, with the values below. The odometer dial goes round once every 10,000 km.
+- The small Classic widget now shows the odometer too.
+
 ## v1.0
 
 The first numbered version.
