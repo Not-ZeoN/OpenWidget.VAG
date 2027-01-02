@@ -1,0 +1,45 @@
+name: Test and release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node --test tests/openWidgetVAG.test.js
+
+  # Publishes when VERSION in the script has no tag yet. Other merges do nothing.
+  release:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -nE 's/^const VERSION = "([0-9]+\.[0-9]+)";.*/\1/p' widgets/openWidgetVAG.js)
+          test -n "$version"
+          tag="v$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag"; then
+            echo "$tag is already released."
+            exit 0
+          fi
+          awk -v heading="## $tag" '{ sub(/\r$/, "") } /^## / { on = ($0 == heading); next } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          (cd widgets && zip -qr "$RUNNER_TEMP/OpenWidget.VAG.zip" openWidgetVAG.js cars)
+          gh release create "$tag" "$RUNNER_TEMP/OpenWidget.VAG.zip" widgets/openWidgetVAG.js \
+            --target "$GITHUB_SHA" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md"
